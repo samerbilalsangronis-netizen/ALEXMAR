@@ -1,5 +1,17 @@
 # HANDOFF · ALEXMAR
 
+## Pasar una factura de contado a crédito · 2026-12-05
+
+El propietario pidió pasar una factura guardada de contado a la cuenta de un cliente nuevo porque no recibió pago. Identificación de factura y nombre están en el chat; NO copiar datos reales a repositorio/fixtures/docs. Se verificó el enlace con el cliente HTTP habitual y se denegó en proxy (403 antes de cargar), sin sesión/credenciales Supabase ni herramientas de escritorio controlable disponibles. No se leyó ni modificó el documento real. El código permite concretar la operación desde la sesión del propietario.
+
+SQL 022 NUEVO después de 021: RPC administrativa pasar_factura_a_credito(jsonb), snapshot original privado, lista de pagos compensados, motivo/actor/idempotencia. Conserva venta/número/fecha/líneas/importes/stock/reservas/pendientes. Crea cliente junto con conversión o selecciona existente; compensa cobro por cada método previo y registra solo abono real, cero por defecto. Cuenta anterior, si cambia, queda compensada para ese documento sin afectar otras deudas. Validaciones de versión, estado, saldo, confirmación, abono real, cliente activo; rollback íntegro y reintentos sin duplicar. Cambia firma para impedir reemisión accidental con el contenido anterior. Los cobros compensados quedan no editables en el editor de abonos de 021; nuevos cobros reales continúan gestionables.
+
+Ficha de factura: Pasar a crédito para admin/confirmada/contado, nuevo cliente o búsqueda de existente, abono real, motivo y revisar/confirmar. Después muestra el cambio y enlace a cuenta. No requiere reingresar los productos. La venta sigue en los reportes como venta a crédito; cobros/saldo sí cambian. No confundir con anular el documento. Ver docs/PASAR_FACTURA_CREDITO.md.
+
+Verificación: 55 pruebas SQL/lógica correctas, tipos/build y navegador con componentes/endpoints reales y DB simulada. Casos: contado con/sin cuenta, destino igual/diferente, correcciones previas, pagos por método, abono real, integridad del documento/stock, anulaciones posteriores, bloqueo de doble reversión, versiones/idempotencia/permisos/rollback. Navegador verifica convertir la venta existente, saldo/enlace a cliente y rol General denegado. Corregida espera del test de pendientes: esperar también la cantidad de tarjetas renderizadas antes de editar la siguiente, no solo el archivo mock actualizado.
+
+Código publicable bajo autorización vigente. El propietario debe aplicar solo 022 si 021 ya está instalado, recargar despliegue Listo y confirmar la conversión real desde su factura. No se creó el cliente real desde desarrollo. No limpiar, reimportar ni modificar origen. El corte/conciliación anterior no queda resuelto por esta entrega. Un push no confirma Vercel Ready.
+
 ## Corrección de abonos de clientes · 2026-11-26
 
 Solicitado corregir un abono mal cargado conservando original. Desde cliente → Editar abonos, lista paginada de abonos de cuenta, cobros iniciales/posteriores y abonos históricos vigentes. Diálogo monto/método/referencia/motivo, revisar/confirmar, original exacto/actor/fecha y revisiones paginadas. Monto cero permite corregir un registro completamente equivocado; no reasignar titular. Campos permanecen al fallar. Administrativo en página/API/DB; General denegado.

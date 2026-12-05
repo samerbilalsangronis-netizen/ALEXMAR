@@ -9,6 +9,13 @@ export type LineaVenta = {
   importe?: string;
 };
 export type Venta = {
+  conversion_credito?: {
+    creado: string;
+    motivo: string;
+    cobro_registrado: string;
+    abono_real: string;
+    usuario: string;
+  } | null;
   id: string;
   numero: number | null;
   cliente_id: string | null;

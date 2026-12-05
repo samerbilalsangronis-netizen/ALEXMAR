@@ -156,3 +156,11 @@
 - Abonos de cuenta se corrigen como grupo de aplicaciones; cobro de factura permanece en su factura. Se compensan únicamente aplicaciones vigentes y se aplica el importe correcto en una transacción, sin sobrescribir importes originales. Cuenta/resumen presentan abonos netos; no es una venta ni un movimiento de stock.
 - Revisiones con versión de cuenta/facturas, clave idempotente, actor/fecha/motivo e historial paginado. Facturas anuladas no se revierten dos veces; contado conserva cobro completo. Importaciones posteriores no cambian silenciosamente un abono histórico corregido: requieren conciliación.
 - SQL 021 nuevo después de 020. El propietario mostró ejecución de 020 con resultado setval=919, esperado para el contador de stock. No se verificó directamente la DB ni se corrige ningún abono real desde desarrollo.
+
+
+## Pasar contado a crédito · 2026-12-05
+
+- El propietario identificó una factura guardada de contado que en realidad quedó sin pagar y debe pasar a un nuevo cliente. La corrección conserva la misma venta, número, fecha y productos, registra la cuenta por cobrar y compensa el cobro marcado por error; no anula/reemite ni vuelve a mover stock.
+- Nuevo cliente y conversión en una transacción, o selección de cuenta existente. Abono real cero por defecto; si se recibió una parte, se registra expresamente. Motivo, confirmación, versión, permisos de administrador e idempotencia obligatorios.
+- Copia original privada y pagos originales preservados. Compensaciones por método anterior; el editor de abonos no revierte de nuevo esos cobros. Si cambia de cuenta, se compensa el cargo de la cuenta anterior sin trasladar otras deudas.
+- El enlace de impresión no se pudo abrir desde el entorno (proxy 403); no hay sesión/credenciales de producción aquí. La factura real no se modificó. SQL 022 después de 021, seguido de la confirmación del propietario desde su sesión. No publicar el nombre o ID de la factura solicitada en código, fixtures o documentación pública.

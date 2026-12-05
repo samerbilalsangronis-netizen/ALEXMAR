@@ -53,6 +53,7 @@ for (const path of [
   "(privado)/inventario/pendientes/page.tsx",
   "api/facturacion/buscar/route.ts",
   "api/facturacion/rapida/route.ts",
+  "api/facturacion/credito/route.ts",
   "api/facturacion/producto/route.ts",
   "api/clientes/abonar/route.ts",
   "api/clientes/abonos/corregir/route.ts",
@@ -147,6 +148,13 @@ if(n==='guardar_pdf_compartido'){e.pdfs??=[];const p={id:randomUUID(),token:args
 if(n==='leer_pdf_compartido'){const p=e.pdfs?.find(p=>p.token===args.p_token&&!p.revocado&&new Date(p.vence).getTime()>Date.now());return {data:p?{nombre:p.nombre,base64:p.base64}:null};}
 if(n==='revocar_pdf_compartido'){e.pdfs.find(p=>p.id===args.p_id).revocado=true;await guardar();return {data:null};}
 if(n==='ficha_venta')return {data:e.ventas.find(v=>v.id===args.p_id)};
+if(n==='pasar_factura_a_credito'){
+ const p=args.p,v=e.ventas.find(v=>v.id===p.id);if(!v||v.condicion!=='contado')return {error:{message:'La factura ya no está de contado.'}};
+ const c=p.cliente_id?e.clientes.find(c=>c.id===p.cliente_id):{id:randomUUID(),...p.cliente};if(!p.cliente_id)e.clientes.push(c);
+ v.conversion_credito={creado:'2026-12-05T15:00:00Z',motivo:p.motivo,cobro_registrado:v.pagado,abono_real:p.abono_real,usuario:'Admin de prueba'};
+ v.pagos.push({tipo:'reversion',monto:new Decimal(v.pagado).negated().toFixed(),metodo:v.metodo_pago,creado:'2026-12-05T15:00:00Z'});
+ v.condicion='credito';v.cliente_id=c.id;v.cliente=c;v.abono=p.abono_real;v.pagado=p.abono_real;v.saldo=new Decimal(v.total).minus(v.pagado).toFixed();v.version++;await guardar();return {data:c.id};}
+
 if(n==='emitir_factura_rapida'){
  const p=args.p,previo=e.ventas.find(v=>v.id===p.id);if(previo)return {data:p.id};
  const lineas=p.lineas.map((l,i)=>({...l,id:randomUUID(),orden:i+1,importe:new Decimal(l.cantidad).times(l.precio).toFixed()})),total=lineas.reduce((s,l)=>s.plus(l.importe),new Decimal(0)).toFixed();
@@ -336,6 +344,7 @@ try {
   expect(JSON.parse(await readFile(stateFile, "utf8")).ventas[0].total).toBe(
     "453",
   );
+  await expect(page.locator("article.producto")).toHaveCount(13);
   const directo = page.locator("article.producto").first();
   await directo
     .getByText("Completar producto en inventario", { exact: true })
@@ -647,12 +656,70 @@ try {
       ),
     ).toBe(false);
   }
+  await page.goto(base + "/facturacion/" + cash);
+  const facturaAntes = JSON.parse(await readFile(stateFile, "utf8")).ventas[0];
+  await page
+    .getByRole("button", { name: "Pasar a crédito", exact: true })
+    .click();
+  const credito = page.getByRole("dialog", {
+    name: "Pasar factura a crédito",
+    exact: true,
+  });
+  await credito
+    .getByLabel("Nombre del cliente", { exact: true })
+    .fill("Cliente conversión de prueba");
+  await credito
+    .getByRole("checkbox", { name: /Confirmo que el cobro/ })
+    .check();
+  await credito
+    .getByRole("button", { name: "Revisar cambio a crédito", exact: true })
+    .click();
+  expect(
+    JSON.parse(await readFile(stateFile, "utf8")).ventas[0].condicion,
+  ).toBe("contado");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth,
+    ),
+  ).toBe(false);
+  await page.screenshot({
+    path: "/tmp/alexmar-pasar-credito-390.png",
+    fullPage: true,
+  });
+  await credito
+    .getByRole("button", { name: "Confirmar y pasar a crédito", exact: true })
+    .click();
+  await expect(
+    page.getByText("Esta factura se pasó a crédito.", { exact: true }),
+  ).toBeVisible();
+  const convertido = JSON.parse(await readFile(stateFile, "utf8"));
+  expect(convertido.ventas).toHaveLength(3);
+  expect(convertido.ventas[0].pagado).toBe("0");
+  expect(convertido.ventas[0].saldo).toBe("453");
+  expect(convertido.ventas[0].numero).toBe(facturaAntes.numero);
+  expect(convertido.ventas[0].lineas).toEqual(facturaAntes.lineas);
+  await page
+    .getByRole("link", {
+      name: /Ver cuenta e historial de Cliente conversión de prueba/,
+    })
+    .click();
+  await expect(page.locator("main h1")).toHaveText(
+    "Cliente conversión de prueba",
+  );
   await writeFile(rolFile, JSON.stringify("lectura"));
   const denegado = await page.request.post(base + "/api/facturacion/rapida", {
     headers: { origin: base },
     data: {},
   });
   expect(denegado.status()).toBe(403);
+  expect(
+    (
+      await page.request.post(base + "/api/facturacion/credito", {
+        headers: { origin: base },
+        data: {},
+      })
+    ).status(),
+  ).toBe(403);
   expect(
     (
       await page.request.post(base + "/api/clientes/abonos/corregir", {
@@ -682,7 +749,7 @@ try {
   ).toHaveCount(0);
   expect(errores).toEqual([]);
   console.log(
-    "Facturación rápida: 15/20 filas, teclado, catálogo/precio editable, productos pendientes con alta directa y stock real, servicio, búsqueda viva, editar/retirar cliente, entrada de existencias, venta desde inventario, contado sin cuenta, crédito con alta, abono/corrección con original intacto, error sin perder campos, historial, PDF real compartido/WhatsApp, revocación, factura ajena denegada, permisos y 1440/390. Backend simulado.",
+    "Facturación rápida: 15/20 filas, teclado, catálogo/precio editable, productos pendientes con alta directa y stock real, servicio, búsqueda viva, editar/retirar cliente, entrada de existencias, venta desde inventario, contado sin cuenta, crédito con alta, abono/corrección con original intacto, error sin perder campos, historial, PDF real compartido/WhatsApp, revocación, factura ajena denegada, contado a crédito sin nueva venta, permisos y 1440/390. Backend simulado.",
   );
 } catch (e) {
   console.error(logs.slice(-3500));

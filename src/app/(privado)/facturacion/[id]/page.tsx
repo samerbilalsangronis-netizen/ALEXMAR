@@ -1,3 +1,4 @@
+import { PasarFacturaCredito } from "@/components/pasar-factura-credito";
 import Link from "next/link";
 import { ActivarFacturacion } from "@/components/activar-facturacion";
 import { documentoFactura, estiloFactura } from "@/lib/documento-factura";
@@ -43,6 +44,9 @@ export default async function FichaVenta({
         >
           Imprimir / PDF
         </a>
+        {perfil.rol === "administrador" &&
+          v.estado === "confirmada" &&
+          v.condicion === "contado" && <PasarFacturaCredito venta={v} />}
         {perfil.rol === "administrador" && v.estado !== "anulada" && (
           <AnularFactura
             id={id}
@@ -54,6 +58,23 @@ export default async function FichaVenta({
         )}
       </Cabecera>
       <Avisos p={p} />
+      {v.conversion_credito && (
+        <section className="exito">
+          <strong>Esta factura se pasó a crédito.</strong>
+          <p>
+            Abono recibido: {monto(v.conversion_credito.abono_real)} · Saldo
+            pendiente: {monto(v.saldo)}.
+          </p>
+          <details>
+            <summary>Ver registro del cambio</summary>
+            <p>{v.conversion_credito.motivo}</p>
+            <small>
+              {fecha(v.conversion_credito.creado)} ·{" "}
+              {v.conversion_credito.usuario}
+            </small>
+          </details>
+        </section>
+      )}
       {v.estado === "borrador" && (
         <p className="aviso">
           Revisa cantidades, precios, cliente y pago inicial. Este borrador

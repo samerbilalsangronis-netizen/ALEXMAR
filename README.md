@@ -6,6 +6,8 @@ Aplicación privada en español para Autoperiquitos y Rotulados Alexmar. **Entre
 
 ## Qué funciona
 
+- [Pasar una factura de contado a crédito](docs/PASAR_FACTURA_CREDITO.md): conserva la factura y el inventario, corrige el cobro y abre su saldo en una cuenta nueva o existente (SQL 022).
+
 - [Corregir abonos de clientes](docs/CORREGIR_ABONOS.md): importe, método y referencia con motivo, registro original intacto e historial de correcciones (SQL 021).
 
 - [PDF del cliente para WhatsApp](docs/PDF_WHATSAPP.md): cuenta completa o factura registrada, archivo PDF real y enlace temporal para compartir desde la ficha (SQL 019).
