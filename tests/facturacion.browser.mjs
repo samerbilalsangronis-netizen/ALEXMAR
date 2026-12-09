@@ -56,6 +56,7 @@ for (const path of [
   "api/facturacion/credito/route.ts",
   "api/facturacion/producto/route.ts",
   "api/clientes/abonar/route.ts",
+  "api/clientes/factura/route.ts",
   "api/clientes/abonos/corregir/route.ts",
   "api/clientes/abonos/historial/route.ts",
   "api/clientes/[id]/documento/route.ts",
@@ -164,6 +165,10 @@ if(n==='emitir_factura_rapida'){
 if(n==='buscar_ventas'){const filas=e.ventas.map(v=>({...v,cliente:v.cliente.nombre,fecha:v.emitido}));return {data:{version_operacion:20,...pag(filas),resumen:{facturado:filas.reduce((s,v)=>s.plus(v.total),new Decimal(0)).toFixed(),cobrado:filas.reduce((s,v)=>s.plus(v.pagado),new Decimal(0)).toFixed(),pendiente:filas.reduce((s,v)=>s.plus(v.saldo),new Decimal(0)).toFixed(),emitidas:filas.length}}};}
 if(n==='estado_cliente'){const cliente=e.clientes.find(c=>c.id===args.p_id);const vs=e.ventas.filter(v=>v.cliente_id===args.p_id),cargos=vs.reduce((s,v)=>s.plus(v.total),new Decimal(0)),abonos=vs.reduce((s,v)=>s.plus(v.pagado),new Decimal(0));const filas=vs.flatMap(v=>[{id:v.id,fecha:v.emitido,descripcion:'Factura V-'+v.numero+' · '+v.lineas.map(l=>l.descripcion).join(', '),tipo:'CARGO',importe:v.total,saldo:v.saldo},...v.pagos.map((p,i)=>({id:v.id+'-pago-'+i,fecha:p.creado,descripcion:'Abono '+p.metodo,tipo:'ABONO',importe:p.monto,saldo:v.saldo}))]);return {data:{...pag(filas),cliente,anterior:'0',final:cargos.minus(abonos).toFixed(),cargos:cargos.toFixed(),abonos:abonos.toFixed(),moneda:'USD'}};}
 if(n==='guardar_cliente'){const i=e.clientes.findIndex(c=>c.id===args.p.id);if(i<0)e.clientes.push(args.p);else e.clientes[i]=args.p;await guardar();return {data:args.p.id};}
+if(n==='lineas_cuenta_cliente')return {data:e.ventas.filter(v=>args.p_movimientos.includes(v.id)&&v.cliente_id===args.p_cliente).map(v=>({movimiento_id:v.id,venta_id:v.id,numero:v.numero,version:v.version,estado:v.estado,total:v.total,editable:v.estado==='confirmada'&&v.condicion==='credito',lineas:v.lineas.map(l=>({...l,seccion:l.seccion||null,fija:false}))}))};
+if(n==='editar_factura_cuenta'){const p=args.p,v=e.ventas.find(v=>v.id===p.id);if(v.version!==p.version)return {error:{message:'La factura cambió mientras editabas. Recarga y vuelve a intentarlo.'}};
+ v.lineas=p.lineas.map((l,i)=>{const previa=v.lineas.find(x=>x.id===l.id);return {...previa,...l,descripcion:previa?.variante_id?previa.descripcion:l.descripcion,id:l.id||randomUUID(),orden:i+1,seccion:l.seccion||null,importe:new Decimal(l.cantidad).times(l.precio).toFixed()};});
+ v.total=v.subtotal=v.lineas.reduce((s,l)=>s.plus(l.importe),new Decimal(0)).toFixed();v.saldo=new Decimal(v.total).minus(v.pagado).toFixed();v.version++;await guardar();return {data:{id:v.id,total:v.total}};}
 if(n==='listar_productos_sin_cargar')return {data:pag(e.pendientes)};
 if(n==='vincular_producto_pendiente'){const q=e.pendientes.find(q=>q.linea_id===args.p_linea);if(q){const v=e.ventas.find(v=>v.id===q.venta_id);v.lineas.find(l=>l.id===q.linea_id).variante_id=args.p_variante;e.pendientes=e.pendientes.filter(q=>q.linea_id!==args.p_linea);}await guardar();return {data:null};}
 if(n==='crear_producto_venta'){const a={id:args.p.id,variante_id:args.p.id,nombre:args.p.nombre,precio:args.p.precio,disponible:'0'};if(!e.productos.some(a=>a.id===args.p.id))e.productos.push(a);await guardar();return {data:a};}
@@ -214,7 +219,7 @@ try {
     await new Promise((r) => setTimeout(r, 250));
   }
   browser = await chromium.launch({
-    executablePath: "/usr/bin/chromium",
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
     headless: true,
     args: ["--no-sandbox"],
   });
@@ -375,18 +380,71 @@ try {
     .click();
   await page.waitForURL(/clientes\/[a-f0-9-]{36}\?accion=cargo/);
   await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Agregar productos a la cuenta" }),
+  ).toBeVisible();
+  // Separador al inicio: las filas de producto se desplazan una posición.
   await page
-    .getByRole("combobox", { name: "Producto o servicio fila 1", exact: true })
-    .fill("Pieza para crédito");
-  await page.getByLabel("Cantidad fila 1", { exact: true }).fill("3");
-  await page.getByLabel("Precio fila 1", { exact: true }).fill("70");
-  await page
-    .getByRole("button", { name: "Revisar cargo", exact: true })
+    .getByRole("button", { name: "Agregar separador", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Confirmar cargo a la cuenta", exact: true })
+    .getByLabel("Título del separador fila 1", { exact: true })
+    .fill("Cargo 1722");
+  await page
+    .getByRole("combobox", { name: "Producto o servicio fila 2", exact: true })
+    .fill("Pieza para crédito");
+  await page.getByLabel("Cantidad fila 2", { exact: true }).fill("3");
+  await page.getByLabel("Precio fila 2", { exact: true }).fill("70");
+  // Sin pantalla de revisión ni confirmación: un solo botón guarda.
+  await expect(
+    page.getByRole("button", { name: "Revisar cargo", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Agregar a la cuenta", exact: true })
     .click();
   await page.waitForURL(/clientes\/.*guardado=1/);
+  {
+    const venta = JSON.parse(await readFile(stateFile, "utf8")).ventas[1];
+    expect(venta.lineas[0].seccion).toBe("Cargo 1722");
+    // Historial: lista de productos con su separador, no un párrafo.
+    await expect(
+      page.locator("tr.fila-seccion", { hasText: "Cargo 1722" }),
+    ).toBeVisible();
+    await expect(
+      page.locator("tr.fila-linea", { hasText: "Pieza para crédito" }),
+    ).toContainText("3");
+    await expect(
+      page.getByRole("link", { name: "Agregar productos", exact: true }),
+    ).toBeVisible();
+    await page
+      .locator("tr.fila-seccion")
+      .screenshot({ path: "/tmp/alexmar-lineas-seccion.png" });
+    await page
+      .locator("section.panel", { hasText: "Historial completo" })
+      .screenshot({ path: "/tmp/alexmar-lineas-factura.png" });
+    // Editar directamente: corregir cantidad y volver al valor original.
+    for (const [cantidad, total] of [
+      ["2", "140"],
+      ["3", "210"],
+    ]) {
+      await page.getByRole("link", { name: "Editar", exact: true }).click();
+      await page.waitForURL(/editar=/);
+      await expect(
+        page.getByRole("heading", { name: /Editar factura V-/ }),
+      ).toBeVisible();
+      await page.getByLabel("Cantidad fila 2", { exact: true }).fill(cantidad);
+      await page
+        .locator("#editar-factura")
+        .screenshot({ path: "/tmp/alexmar-editar-factura.png" });
+      await page
+        .getByRole("button", { name: "Guardar cambios", exact: true })
+        .click();
+      await page.waitForURL(/clientes\/[a-f0-9-]{36}\?guardado=1/);
+      expect(
+        JSON.parse(await readFile(stateFile, "utf8")).ventas[1].total,
+      ).toBe(total);
+    }
+  }
   await expect(
     page.getByRole("heading", { name: "Historial completo", exact: true }),
   ).toBeVisible();

@@ -14,7 +14,7 @@ La base permite `cliente_id=NULL` solo en contado. Se conserva la FK para las cu
 
 ## Crédito
 
-**Agregar cliente a crédito**, junto a Nueva factura, crea una cuenta y abre su carga de productos. Los clientes existentes usan **Clientes y cuentas → cliente → Cargar productos** o Registrar abono. No se vuelve a buscar el nombre ni se escoge contado/crédito al cargar dentro de una cuenta.
+**Agregar cliente a crédito**, junto a Nueva factura, crea una cuenta y abre su carga de productos. Los clientes existentes usan **Clientes y cuentas → cliente → Agregar productos** o Registrar abono. No se vuelve a buscar el nombre ni se escoge contado/crédito al cargar dentro de una cuenta.
 
 Cada cargo suma su total a la cuenta y conserva el comprobante. Se puede registrar un abono inicial o dejar cero para cobrar después. La cuenta continua y sus abonos de SQL 015 se conservan.
 

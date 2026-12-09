@@ -7,6 +7,7 @@ export type LineaVenta = {
   precio_personalizado?: boolean;
   clase_linea?: "producto" | "servicio" | "producto_pendiente";
   importe?: string;
+  seccion?: string | null;
 };
 export type Venta = {
   conversion_credito?: {

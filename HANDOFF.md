@@ -1,5 +1,17 @@
 # HANDOFF · ALEXMAR
 
+## Factura en lista, separadores y edición directa · 2026-12-09
+
+Pedido del propietario: en la cuenta del cliente la factura se veía como párrafo; quiere lista de productos, botón **Agregar productos**, separadores dentro de la misma factura (ej. «Cargo 1722», «Tritón»), cargar sin confirmaciones y poder editar después. Decisiones confirmadas por el propietario: separador = fila-título dentro de una factura (no grupos de cuenta independientes); guardado = un solo botón directo.
+
+SQL 023 NUEVO después de 022: columna `lineas_venta.seccion`; `emitir_factura_rapida` la conserva; `lineas_cuenta_cliente` (admin) devuelve líneas de las facturas visibles; `editar_factura_cuenta` (admin, crédito vigente, versión, idempotencia por clave, registro privado `ediciones_factura`) reemplaza líneas de la MISMA venta, ajusta el CARGO 'Factura …' al total nuevo, ajusta stock por diferencia neta (claves `edicion-venta:`), sincroniza Productos sin cargar y verifica saldo. Rechaza total < pagado/abono inicial, stock insuficiente, quitar líneas ya completadas en inventario y cargos no conciliables. `anular_venta` redefinida para devolver la salida neta (emisión + vínculo de pendientes + ediciones). `ficha_venta` añade `seccion` por parche verificado; la factura impresa muestra títulos.
+
+Interfaz: historial con fila de factura + filas por producto + títulos con subtotal + enlace Editar; editor de edición con filas existentes, nombre fijo para productos del inventario, «Fija» para líneas completadas, agregar producto/separador. Carga desde la cuenta sin revisión («Agregar a la cuenta»); contado conserva revisión. Sin 023 se mantiene la descripción anterior y no aparecen separadores/Editar. Ver docs/FACTURA_LISTA_EDITAR.md.
+
+Verificación: 57 pruebas (nueva `tests/lineas-factura.test.ts`), typecheck y build correctos; `CHROMIUM=/opt/pw-browsers/chromium node tests/facturacion.browser.mjs` correcto con separador, guardado directo, lista en historial y dos ediciones. La prueba de navegador acepta ahora la variable CHROMIUM (por defecto /usr/bin/chromium). No se ejecutó SQL remoto ni se tocaron datos reales.
+
+Pendiente: el propietario aplica solo 023 en SQL Editor y recarga el despliegue Listo. El PDF de estado de cuenta (documento_cuenta_pdf) sigue mostrando la descripción en una línea; no se modificó en esta entrega. La conciliación del corte sigue sin resolver.
+
 ## Pasar una factura de contado a crédito · 2026-12-05
 
 El propietario pidió pasar una factura guardada de contado a la cuenta de un cliente nuevo porque no recibió pago. Identificación de factura y nombre están en el chat; NO copiar datos reales a repositorio/fixtures/docs. Se verificó el enlace con el cliente HTTP habitual y se denegó en proxy (403 antes de cargar), sin sesión/credenciales Supabase ni herramientas de escritorio controlable disponibles. No se leyó ni modificó el documento real. El código permite concretar la operación desde la sesión del propietario.

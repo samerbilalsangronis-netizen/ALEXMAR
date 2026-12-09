@@ -2,6 +2,7 @@ import { PanelAbonosCliente } from "@/components/panel-abonos-cliente";
 import { FormularioVivo } from "@/components/formulario-vivo";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
+import DecimalBase from "decimal.js";
 import { notFound } from "next/navigation";
 import { sesion } from "@/lib/supabase";
 import { type Pagina, monto, fecha, pagina } from "@/lib/formatos";
@@ -13,7 +14,15 @@ import { PdfCliente } from "@/components/pdf-cliente";
 import { AbonoCuenta } from "@/components/abono-cuenta";
 import { ActivarRapida } from "@/components/activar-rapida";
 import { EditorVentaRapida } from "@/components/editor-venta-rapida";
+import { EditorFacturaCuenta } from "@/components/editor-factura-cuenta";
+import { Fragment } from "react";
+import {
+  type FacturaCuenta,
+  agruparPorSeccion,
+  etiquetaFactura,
+} from "@/lib/lineas-cuenta";
 import type { Cliente } from "../page";
+const Decimal = DecimalBase.clone({ precision: 128 });
 export type Estado = Pagina<{
   id: string;
   fecha: string;
@@ -71,9 +80,36 @@ export default async function Cuenta({
     hasta: p.hasta || "",
     moneda,
   });
+  // Productos de cada factura de la página (SQL 023). Sin 023 se conserva la descripción anterior.
+  async function lineasDe(movimientos: string[]) {
+    const { data, error } = await db.rpc("lineas_cuenta_cliente", {
+      p_cliente: id,
+      p_movimientos: movimientos,
+    });
+    if (error) {
+      if (error.code === "PGRST202") return null;
+      throw new Error(error.message);
+    }
+    return data as FacturaCuenta[];
+  }
+  const facturasPagina = await lineasDe(
+    d.filas
+      .filter((m) => m.tipo === "CARGO" && m.descripcion.startsWith("Factura "))
+      .map((m) => m.id),
+  );
+  const conLineas = facturasPagina !== null;
+  const porMovimiento = new Map(
+    (facturasPagina || []).map((f) => [f.movimiento_id, f]),
+  );
+  const editar =
+    conLineas && p.editar && /^[a-f0-9-]{36}$/i.test(p.editar)
+      ? ((await lineasDe([p.editar])) || []).find((f) => f.editable) || null
+      : null;
+  const cantidad = (q: string) =>
+    q.includes(".") ? q.replace(/\.?0+$/, "") : q;
   let productos;
   let config;
-  if (p.accion === "cargo") {
+  if (p.accion === "cargo" || editar) {
     [productos, config] = await Promise.all([
       consultar<{ filas: Record<string, unknown>[]; paginas: number }>(
         "buscar_productos",
@@ -108,7 +144,7 @@ export default async function Cuenta({
             className="boton"
             href={ruta + "?accion=cargo#operacion-cuenta"}
           >
-            Cargar productos
+            Agregar productos
           </Link>
           <Link
             className="boton secundario"
@@ -151,7 +187,7 @@ export default async function Cuenta({
           <div className="acciones">
             <h2>
               {p.accion === "cargo"
-                ? "Cargar productos a la cuenta"
+                ? "Agregar productos a la cuenta"
                 : "Abonar a la cuenta"}
             </h2>
             <Link className="boton secundario" href={ruta}>
@@ -164,6 +200,7 @@ export default async function Cuenta({
               <EditorVentaRapida
                 key={id}
                 clave={randomUUID()}
+                separadores={conLineas}
                 cliente={{
                   id,
                   nombre: global.cliente.nombre,
@@ -195,6 +232,25 @@ export default async function Cuenta({
               }
             />
           )}
+        </section>
+      )}
+      {editar && productos && (
+        <section id="editar-factura">
+          <EditorFacturaCuenta
+            key={editar.venta_id + ":" + editar.version}
+            ventaId={editar.venta_id}
+            numero={etiquetaFactura(editar.numero)}
+            version={editar.version}
+            lineas={editar.lineas}
+            ruta={ruta}
+            productos={productos.filas.map((r) => ({
+              id: String(r.id),
+              variante_id: String(r.variante_id),
+              nombre: String(r.nombre),
+              precio: r.precio === null ? null : String(r.precio),
+              disponible: String(r.disponible),
+            }))}
+          />
         </section>
       )}
       <section className="panel factura-filtros">
@@ -267,23 +323,94 @@ export default async function Cuenta({
               </tr>
             </thead>
             <tbody>
-              {d.filas.map((m) => (
-                <tr key={m.id}>
-                  <td>{fecha(m.fecha)}</td>
-                  <td>{m.descripcion}</td>
-                  <td>
-                    {m.cantidad && m.cantidad !== "null" ? m.cantidad : "—"}
-                  </td>
-                  <td>
-                    {m.precio_unitario && m.precio_unitario !== "null"
-                      ? monto(m.precio_unitario, moneda)
-                      : "—"}
-                  </td>
-                  <td>{m.tipo === "CARGO" ? monto(m.importe, moneda) : "—"}</td>
-                  <td>{m.tipo === "ABONO" ? monto(m.importe, moneda) : "—"}</td>
-                  <td>{monto(m.saldo, moneda)}</td>
-                </tr>
-              ))}
+              {d.filas.map((m) => {
+                const f = porMovimiento.get(m.id);
+                if (f)
+                  return (
+                    <Fragment key={m.id}>
+                      <tr className="fila-factura">
+                        <td>{fecha(m.fecha)}</td>
+                        <td colSpan={3}>
+                          <strong>Factura {etiquetaFactura(f.numero)}</strong>
+                          {f.estado === "anulada" && (
+                            <small className="muted"> · Anulada</small>
+                          )}{" "}
+                          · {f.lineas.length}{" "}
+                          {f.lineas.length === 1 ? "producto" : "productos"}
+                          {f.editable && (
+                            <Link
+                              className="enlace-editar"
+                              href={
+                                ruta + "?editar=" + m.id + "#editar-factura"
+                              }
+                            >
+                              Editar
+                            </Link>
+                          )}
+                        </td>
+                        <td>{monto(m.importe, moneda)}</td>
+                        <td>—</td>
+                        <td>{monto(m.saldo, moneda)}</td>
+                      </tr>
+                      {agruparPorSeccion(f.lineas).map((g, gi) => (
+                        <Fragment key={gi}>
+                          {g.seccion && (
+                            <tr className="fila-seccion">
+                              <td></td>
+                              <td colSpan={3}>{g.seccion}</td>
+                              <td colSpan={3}>
+                                Subtotal{" "}
+                                {monto(
+                                  g.lineas
+                                    .reduce(
+                                      (s, l) => s.plus(l.importe),
+                                      new Decimal(0),
+                                    )
+                                    .toFixed(),
+                                  moneda,
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                          {g.lineas.map((l) => (
+                            <tr key={l.id} className="fila-linea">
+                              <td></td>
+                              <td>{l.descripcion}</td>
+                              <td>{cantidad(l.cantidad)}</td>
+                              <td>{monto(l.precio, moneda)}</td>
+                              <td className="importe-linea">
+                                {monto(l.importe, moneda)}
+                              </td>
+                              <td></td>
+                              <td></td>
+                            </tr>
+                          ))}
+                        </Fragment>
+                      ))}
+                    </Fragment>
+                  );
+                return (
+                  <tr key={m.id}>
+                    <td>{fecha(m.fecha)}</td>
+                    <td>{m.descripcion}</td>
+                    <td>
+                      {m.cantidad && m.cantidad !== "null" ? m.cantidad : "—"}
+                    </td>
+                    <td>
+                      {m.precio_unitario && m.precio_unitario !== "null"
+                        ? monto(m.precio_unitario, moneda)
+                        : "—"}
+                    </td>
+                    <td>
+                      {m.tipo === "CARGO" ? monto(m.importe, moneda) : "—"}
+                    </td>
+                    <td>
+                      {m.tipo === "ABONO" ? monto(m.importe, moneda) : "—"}
+                    </td>
+                    <td>{monto(m.saldo, moneda)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           {!d.total && (

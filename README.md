@@ -6,6 +6,8 @@ Aplicación privada en español para Autoperiquitos y Rotulados Alexmar. **Entre
 
 ## Qué funciona
 
+- [Factura en lista, separadores y edición](docs/FACTURA_LISTA_EDITAR.md): cada producto en su fila dentro del historial del cliente, títulos como «Tritón» dentro de la misma factura, Agregar productos sin confirmaciones y Editar factura con saldo y stock ajustados (SQL 023).
+
 - [Pasar una factura de contado a crédito](docs/PASAR_FACTURA_CREDITO.md): conserva la factura y el inventario, corrige el cobro y abre su saldo en una cuenta nueva o existente (SQL 022).
 
 - [Corregir abonos de clientes](docs/CORREGIR_ABONOS.md): importe, método y referencia con motivo, registro original intacto e historial de correcciones (SQL 021).
