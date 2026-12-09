@@ -255,6 +255,10 @@ try {
         throw new Error("Desbordamiento " + ruta + " " + width);
     }
     await page.goto(base + "/inventario");
+    await page
+      .locator("summary")
+      .filter({ hasText: "Explorar con fotos" })
+      .click();
     if (width === 1440) {
       const generada = page.getByRole("img", {
         name: "Vehículo de referencia · Fiesta · ejemplo de Ford",
@@ -264,11 +268,16 @@ try {
       await expect(generada).toHaveAttribute("src", /fiesta/);
     }
     await expect(page.locator(".filtros-visuales select")).toHaveCount(0);
+    await page.locator("summary").filter({ hasText: "Disponibilidad" }).click();
     await page
       .locator(".filtro-stock label")
       .filter({ hasText: "Disponible" })
       .click();
     await expect(page).toHaveURL(/stock=disponible/);
+    await page
+      .locator("summary")
+      .filter({ hasText: "Explorar con fotos" })
+      .click();
     await expect(
       page.getByLabel("Foto real de Ford", { exact: true }),
     ).toBeEnabled();
@@ -300,6 +309,7 @@ try {
     ).toHaveCount(0);
     await page.getByRole("link", { name: /^Ford.*Ver productos/ }).click();
     await expect(page).toHaveURL(/marca_vehiculo=Ford/);
+    // Elegir una marca mantiene abierto el panel para escoger el modelo.
     await expect(
       page.getByRole("link", { name: /^Fiesta.*Ver productos/ }),
     ).toBeVisible();

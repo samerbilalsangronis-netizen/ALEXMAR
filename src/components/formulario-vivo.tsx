@@ -18,7 +18,12 @@ export function FormularioVivo({
   useEffect(() => {
     function update(e: Event) {
       const target = e.target as HTMLInputElement;
-      if (target.form !== ref.current || target.type === "hidden") return;
+      if (
+        target.form !== ref.current ||
+        target.type === "hidden" ||
+        target.type === "file"
+      )
+        return;
       clearTimeout(timer.current);
       setTyping(true);
       timer.current = setTimeout(
