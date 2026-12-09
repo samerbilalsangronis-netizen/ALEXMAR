@@ -1,5 +1,13 @@
 # HANDOFF · ALEXMAR
 
+## Búsqueda por aproximación · 2026-12-10
+
+Pedido: buscar por aproximación en todas las secciones; al escribir «eco» deben aparecer ya los resultados más parecidos a «eco sport». La interfaz ya buscaba mientras se escribe (FormularioVivo 220 ms, sugerencias 140 ms); el problema era el criterio en DB: clientes/proveedores no unían palabras («ecospor» no hallaba «Eco Sport»), productos no toleraba espacios en errores («ekosport»), y el orden no priorizaba inicio de palabra.
+
+SQL 024 NUEVO después de 023, sin cambios de datos ni de frontend: `texto_busqueda`, `patron_busqueda` (espacio opcional entre letras), `parecido_busqueda` (pg_trgm sobre texto y pares de palabras unidas), `rango_texto` y `rango_busqueda` redefinida (0 exacto, 1 empieza, 2 inicio de palabra, 3 dentro de palabra, 4 aproximado con palabras de 4+ letras y similitud ≥0,55, 9 nada). Parches verificados: filtrar_catalogo, buscar_productos (rango del texto una vez por producto, consulta normalizada una vez, selección materializada; aproximado = rango 5–6), buscar_clientes/proveedores (aproximado = 4). buscar_ventas, catalogo_general y ficha_proveedor_compras ya usaban rango_busqueda.
+
+Verificación: 59 pruebas (nueva `tests/busqueda-aproximada.test.ts`), typecheck y build. Medición PGlite con 1.000 productos: 80–150 ms por búsqueda frente a 90–120 ms antes (sin la materialización llegaba a 750 ms). Sin SQL remoto. Pendiente: el propietario aplica 024; Supabase real puede diferir en tiempos, revisar si el inventario crece mucho (posible índice o columna precalculada).
+
 ## Factura en lista, separadores y edición directa · 2026-12-09
 
 Pedido del propietario: en la cuenta del cliente la factura se veía como párrafo; quiere lista de productos, botón **Agregar productos**, separadores dentro de la misma factura (ej. «Cargo 1722», «Tritón»), cargar sin confirmaciones y poder editar después. Decisiones confirmadas por el propietario: separador = fila-título dentro de una factura (no grupos de cuenta independientes); guardado = un solo botón directo.
