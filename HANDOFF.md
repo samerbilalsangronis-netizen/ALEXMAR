@@ -1,5 +1,15 @@
 # HANDOFF · ALEXMAR
 
+## Hoja del cliente como cuenta general y «Limpiar cuenta» · 2026-12-10
+
+Pedido del propietario: cada carga aparecía como factura aparte y un abono grande se veía partido («Cobro factura V-…» + «Abono de cuenta»). Quiere una sola cuenta: productos y abonos en una lista, abonos en verde, total = cargos − abonos. Además, con la cuenta pagada, un botón para dejar la hoja en blanco conservando el historial abajo, con papelera. Confirmó ambas cosas antes de editar. Decisión: las facturas siguen existiendo por dentro (inventario, Facturación, comprobantes); no se fusionan en una factura única.
+
+SQL 025 NUEVO después de 023 (independiente de 024): `alexmar.movimientos_hoja` agrupa al mostrar los asientos de un mismo abono de cuenta o corrección (enlace por `aplicaciones`; cobros por venta+importe+momento) en una fila «Abono · método»; no modifica asientos. `alexmar.hoja_cuenta` = lógica vigente de `estado_cliente` (022) + bloque por cortes; `estado_cliente` (misma firma) muestra el bloque actual y `final` sigue siendo el saldo real total. Tabla `cortes_cuenta`; `limpiar_cuenta_cliente` (admin, saldo 0 en todas las monedas, idempotente), `papelera_corte_cliente` (oculta/restaura, nunca borra), `cortes_cliente`, `estado_corte_cliente`. Pruebas en tests/cuenta-general.test.ts.
+
+Interfaz: productos en filas planas con fecha y saldo acumulado, «Editar» en la primera fila de cada carga, abonos en verde (pantalla, PDF e impresión), «Limpiar cuenta» solo con saldo 0, sección «Historial anterior» con Ver / Enviar a papelera / Restaurar. Sin 025 la hoja funciona sin limpieza. PDF/CSV: abonos en una fila; cada carga sigue en una fila con sus productos en la descripción.
+
+Pendiente: el propietario aplica 025 en SQL Editor y recarga el despliegue.
+
 ## Factura en lista, separadores y edición directa · 2026-12-09
 
 Pedido del propietario: en la cuenta del cliente la factura se veía como párrafo; quiere lista de productos, botón **Agregar productos**, separadores dentro de la misma factura (ej. «Cargo 1722», «Tritón»), cargar sin confirmaciones y poder editar después. Decisiones confirmadas por el propietario: separador = fila-título dentro de una factura (no grupos de cuenta independientes); guardado = un solo botón directo.

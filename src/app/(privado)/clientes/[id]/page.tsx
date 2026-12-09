@@ -15,14 +15,20 @@ import { AbonoCuenta } from "@/components/abono-cuenta";
 import { ActivarRapida } from "@/components/activar-rapida";
 import { EditorVentaRapida } from "@/components/editor-venta-rapida";
 import { EditorFacturaCuenta } from "@/components/editor-factura-cuenta";
-import { Fragment } from "react";
-import {
-  type FacturaCuenta,
-  agruparPorSeccion,
-  etiquetaFactura,
-} from "@/lib/lineas-cuenta";
+import { type FacturaCuenta, etiquetaFactura } from "@/lib/lineas-cuenta";
+import { TablaCuenta } from "@/components/tabla-cuenta";
+import { LimpiarCuenta, PapeleraCorte } from "@/components/cortes-cuenta";
 import type { Cliente } from "../page";
 const Decimal = DecimalBase.clone({ precision: 128 });
+type Corte = {
+  id: string;
+  desde: string | null;
+  hasta: string;
+  cargos: string;
+  abonos: string;
+  movimientos: number;
+  papelera: string | null;
+};
 export type Estado = Pagina<{
   id: string;
   fecha: string;
@@ -98,15 +104,48 @@ export default async function Cuenta({
       .map((m) => m.id),
   );
   const conLineas = facturasPagina !== null;
-  const porMovimiento = new Map(
-    (facturasPagina || []).map((f) => [f.movimiento_id, f]),
+  // Historial anterior de la cuenta (SQL 025). Sin 025 no hay limpieza.
+  const { data: datosCortes, error: falloCortes } = await db.rpc(
+    "cortes_cliente",
+    { p_cliente: id },
   );
+  if (falloCortes && falloCortes.code !== "PGRST202")
+    throw new Error(falloCortes.message);
+  const cortes = falloCortes ? null : ((datosCortes || []) as Corte[]);
+  const corteAbierto =
+    cortes && p.corte ? cortes.find((c) => c.id === p.corte) || null : null;
+  const hojaCorte = corteAbierto
+    ? await consultar<Estado>("estado_corte_cliente", {
+        p_id: id,
+        p_corte: corteAbierto.id,
+        p_pagina: pagina(p.corte_pagina),
+        p_moneda: moneda,
+      })
+    : null;
+  const lineasCorte = hojaCorte
+    ? await lineasDe(
+        hojaCorte.filas
+          .filter(
+            (m) => m.tipo === "CARGO" && m.descripcion.startsWith("Factura "),
+          )
+          .map((m) => m.id),
+      )
+    : null;
+  const saldoUsd =
+    moneda === "USD"
+      ? global.final
+      : (
+          await consultar<Estado>("estado_cliente", {
+            p_id: id,
+            p_moneda: "USD",
+          })
+        ).final;
+  const puedeLimpiar =
+    cortes !== null && global.total > 0 && new Decimal(saldoUsd).eq(0);
   const editar =
     conLineas && p.editar && /^[a-f0-9-]{36}$/i.test(p.editar)
       ? ((await lineasDe([p.editar])) || []).find((f) => f.editable) || null
       : null;
-  const cantidad = (q: string) =>
-    q.includes(".") ? q.replace(/\.?0+$/, "") : q;
   let productos;
   let config;
   if (p.accion === "cargo" || editar) {
@@ -179,6 +218,7 @@ export default async function Cuenta({
           <span>Abonos y pagos acumulados</span>
         </article>
       </section>
+      {puedeLimpiar && <LimpiarCuenta clienteId={id} />}
       {p.vista === "abonos" && (
         <PanelAbonosCliente id={id} paginaActual={pagina(p.abonos_pagina)} />
       )}
@@ -217,21 +257,7 @@ export default async function Cuenta({
             ) : (
               <ActivarRapida />
             ))}
-          {p.accion === "abono" && (
-            <AbonoCuenta
-              id={id}
-              saldo={
-                moneda === "USD"
-                  ? global.final
-                  : (
-                      await consultar<Estado>("estado_cliente", {
-                        p_id: id,
-                        p_moneda: "USD",
-                      })
-                    ).final
-              }
-            />
-          )}
+          {p.accion === "abono" && <AbonoCuenta id={id} saldo={saldoUsd} />}
         </section>
       )}
       {editar && productos && (
@@ -285,6 +311,9 @@ export default async function Cuenta({
         <p className="muted">
           Todos los productos, cargos y abonos del cliente en una misma cuenta.
         </p>
+        {!p.desde && !p.hasta && !new Decimal(d.anterior).eq(0) && (
+          <p>Saldo al inicio: {monto(d.anterior, moneda)}</p>
+        )}
         {(p.desde || p.hasta) && (
           <p>
             Saldo al inicio: {monto(d.anterior, moneda)} · Cargos del periodo:{" "}
@@ -310,109 +339,13 @@ export default async function Cuenta({
           </div>
         </details>
         <div className="tabla-contenedor">
-          <table>
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Producto / descripción</th>
-                <th>Cantidad</th>
-                <th>Precio unitario</th>
-                <th>Cargo</th>
-                <th>Abono</th>
-                <th>Saldo</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.filas.map((m) => {
-                const f = porMovimiento.get(m.id);
-                if (f)
-                  return (
-                    <Fragment key={m.id}>
-                      <tr className="fila-factura">
-                        <td>{fecha(m.fecha)}</td>
-                        <td colSpan={3}>
-                          <strong>Factura {etiquetaFactura(f.numero)}</strong>
-                          {f.estado === "anulada" && (
-                            <small className="muted"> · Anulada</small>
-                          )}{" "}
-                          · {f.lineas.length}{" "}
-                          {f.lineas.length === 1 ? "producto" : "productos"}
-                          {f.editable && (
-                            <Link
-                              className="enlace-editar"
-                              href={
-                                ruta + "?editar=" + m.id + "#editar-factura"
-                              }
-                            >
-                              Editar
-                            </Link>
-                          )}
-                        </td>
-                        <td>{monto(m.importe, moneda)}</td>
-                        <td>—</td>
-                        <td>{monto(m.saldo, moneda)}</td>
-                      </tr>
-                      {agruparPorSeccion(f.lineas).map((g, gi) => (
-                        <Fragment key={gi}>
-                          {g.seccion && (
-                            <tr className="fila-seccion">
-                              <td></td>
-                              <td colSpan={3}>{g.seccion}</td>
-                              <td colSpan={3}>
-                                Subtotal{" "}
-                                {monto(
-                                  g.lineas
-                                    .reduce(
-                                      (s, l) => s.plus(l.importe),
-                                      new Decimal(0),
-                                    )
-                                    .toFixed(),
-                                  moneda,
-                                )}
-                              </td>
-                            </tr>
-                          )}
-                          {g.lineas.map((l) => (
-                            <tr key={l.id} className="fila-linea">
-                              <td></td>
-                              <td>{l.descripcion}</td>
-                              <td>{cantidad(l.cantidad)}</td>
-                              <td>{monto(l.precio, moneda)}</td>
-                              <td className="importe-linea">
-                                {monto(l.importe, moneda)}
-                              </td>
-                              <td></td>
-                              <td></td>
-                            </tr>
-                          ))}
-                        </Fragment>
-                      ))}
-                    </Fragment>
-                  );
-                return (
-                  <tr key={m.id}>
-                    <td>{fecha(m.fecha)}</td>
-                    <td>{m.descripcion}</td>
-                    <td>
-                      {m.cantidad && m.cantidad !== "null" ? m.cantidad : "—"}
-                    </td>
-                    <td>
-                      {m.precio_unitario && m.precio_unitario !== "null"
-                        ? monto(m.precio_unitario, moneda)
-                        : "—"}
-                    </td>
-                    <td>
-                      {m.tipo === "CARGO" ? monto(m.importe, moneda) : "—"}
-                    </td>
-                    <td>
-                      {m.tipo === "ABONO" ? monto(m.importe, moneda) : "—"}
-                    </td>
-                    <td>{monto(m.saldo, moneda)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <TablaCuenta
+            filas={d.filas}
+            facturas={facturasPagina || []}
+            moneda={moneda}
+            ruta={ruta}
+            editable
+          />
           {!d.total && (
             <p className="vacio">No hay movimientos en este periodo.</p>
           )}
@@ -423,6 +356,31 @@ export default async function Cuenta({
           parametros={{ moneda, desde: p.desde || "", hasta: p.hasta || "" }}
         />
       </section>
+      {cortes && cortes.length > 0 && (
+        <section className="panel" id="historial-anterior">
+          <h2>Historial anterior</h2>
+          <p className="muted">
+            Cuentas ya pagadas y limpiadas. Ábrelas cuando las necesites.
+          </p>
+          {cortes
+            .filter((c) => !c.papelera)
+            .map((c) => (
+              <BloqueCorte key={c.id} c={c} />
+            ))}
+          {cortes.some((c) => c.papelera) && (
+            <details className="mas-opciones">
+              <summary>
+                Papelera ({cortes.filter((c) => c.papelera).length})
+              </summary>
+              {cortes
+                .filter((c) => c.papelera)
+                .map((c) => (
+                  <BloqueCorte key={c.id} c={c} />
+                ))}
+            </details>
+          )}
+        </section>
+      )}
       <details className="panel" open={Boolean(facturas)}>
         <summary>Historial de facturas del cliente</summary>
         {facturas ? (
@@ -445,4 +403,68 @@ export default async function Cuenta({
       </details>
     </>
   );
+
+  function BloqueCorte({ c }: { c: Corte }) {
+    const abierto = corteAbierto?.id === c.id && hojaCorte;
+    return (
+      <article className="bloque-corte">
+        <div className="acciones">
+          <div>
+            <strong>
+              {c.desde ? "Del " + fecha(c.desde) + " al " : "Hasta el "}
+              {fecha(c.hasta)}
+            </strong>
+            <small className="muted">
+              {" "}
+              · Cargado {monto(c.cargos)} · Abonado {monto(c.abonos)}
+            </small>
+          </div>
+          <div className="acciones">
+            {abierto ? (
+              <Link
+                className="boton secundario"
+                href={ruta + "#historial-anterior"}
+              >
+                Cerrar
+              </Link>
+            ) : (
+              <Link
+                className="boton secundario"
+                href={
+                  ruta +
+                  "?corte=" +
+                  c.id +
+                  "&moneda=" +
+                  moneda +
+                  "#historial-anterior"
+                }
+              >
+                Ver
+              </Link>
+            )}
+            <PapeleraCorte id={c.id} enPapelera={Boolean(c.papelera)} />
+          </div>
+        </div>
+        {abierto && hojaCorte && (
+          <>
+            <div className="tabla-contenedor">
+              <TablaCuenta
+                filas={hojaCorte.filas}
+                facturas={lineasCorte || []}
+                moneda={moneda}
+                ruta={ruta}
+                editable={false}
+              />
+            </div>
+            <Paginacion
+              {...hojaCorte}
+              ruta={ruta}
+              parametroPagina="corte_pagina"
+              parametros={{ corte: c.id, moneda }}
+            />
+          </>
+        )}
+      </article>
+    );
+  }
 }
