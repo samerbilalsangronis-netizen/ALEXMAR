@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import DecimalBase from "decimal.js";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, SeparatorHorizontal } from "lucide-react";
 import { METODOS_PAGO } from "@/lib/pagos";
 import { monto } from "@/lib/formatos";
 import {
@@ -24,7 +24,7 @@ function vacia(): FilaRapida {
     tipo: "producto",
   };
 }
-function CeldaProducto({
+export function CeldaProducto({
   fila,
   actualizar,
   inicial,
@@ -188,16 +188,74 @@ function CeldaProducto({
     </div>
   );
 }
+/** Inserta un separador después de la última fila usada (o al inicio si no hay ninguna). */
+export function conSeparador(filas: FilaRapida[]): FilaRapida[] {
+  let ultima = -1;
+  filas.forEach((f, i) => {
+    if (f.descripcion.trim() || f.precio.trim() || f.tipo === "separador")
+      ultima = i;
+  });
+  const nueva: FilaRapida = {
+    clave: crypto.randomUUID(),
+    cantidad: "1",
+    descripcion: "",
+    precio: "",
+    variante_id: null,
+    tipo: "separador",
+  };
+  return [...filas.slice(0, ultima + 1), nueva, ...filas.slice(ultima + 1)];
+}
+export function FilaSeparador({
+  fila,
+  indice,
+  columnas,
+  actualizar,
+  quitar,
+}: {
+  fila: FilaRapida;
+  indice: number;
+  columnas: number;
+  actualizar: (c: Partial<FilaRapida>) => void;
+  quitar: () => void;
+}) {
+  return (
+    <tr className="fila-separador" data-separador={indice}>
+      <td colSpan={columnas - 1}>
+        <input
+          aria-label={`Título del separador fila ${indice + 1}`}
+          placeholder="Título del separador, por ejemplo: Tritón o Cargo 1722"
+          value={fila.descripcion}
+          maxLength={120}
+          autoFocus={!fila.descripcion}
+          onChange={(e) => actualizar({ descripcion: e.target.value })}
+        />
+      </td>
+      <td>
+        <button
+          type="button"
+          className="secundario"
+          aria-label={`Quitar separador fila ${indice + 1}`}
+          onClick={quitar}
+        >
+          <Trash2 size={16} />
+        </button>
+      </td>
+    </tr>
+  );
+}
 export function EditorVentaRapida({
   clave,
   cliente,
   productos,
   productoInicial,
+  separadores = false,
 }: {
   clave: string;
   cliente?: ResultadoVenta;
   productos: ResultadoVenta[];
   productoInicial?: ResultadoVenta;
+  /** Permite filas-título; requiere SQL 023 para conservarlas. */
+  separadores?: boolean;
 }) {
   const [filas, setFilas] = useState<FilaRapida[]>(() =>
       Array.from({ length: 15 }, (_, i) => ({
@@ -224,6 +282,7 @@ export function EditorVentaRapida({
     ident = useRef(clave).current;
   const hayCambios = filas.some(
     (f) =>
+      (f.tipo === "separador" && f.descripcion.trim()) ||
       f.descripcion.trim() ||
       f.precio.trim() ||
       (f.cantidad && f.cantidad !== "1"),
@@ -240,7 +299,9 @@ export function EditorVentaRapida({
   let total = "",
     usadas = 0;
   try {
-    const validas = filas.filter((f) => f.descripcion.trim());
+    const validas = filas.filter(
+      (f) => f.tipo !== "separador" && f.descripcion.trim(),
+    );
     usadas = validas.length;
     total = validas
       .reduce((s, f) => {
@@ -276,9 +337,16 @@ export function EditorVentaRapida({
       r--;
       c = 2;
     }
-    const destino = tabla.current.querySelector<HTMLInputElement>(
-      `tr[data-fila="${r}"] input[data-col="${c}"]`,
-    );
+    // Los separadores no tienen celdas de producto: saltarlos.
+    const paso = r < row ? -1 : 1;
+    let destino: HTMLInputElement | null = null;
+    for (let k = 0; k < 4; k++) {
+      destino = tabla.current.querySelector<HTMLInputElement>(
+        `tr[data-fila="${r}"] input[data-col="${c}"]`,
+      );
+      if (destino || r === row) break;
+      r += paso;
+    }
     if (destino) {
       e.preventDefault();
       destino.focus();
@@ -297,7 +365,8 @@ export function EditorVentaRapida({
         new Decimal(pago).gt(suma)
       )
         throw new Error("Revisa el abono: no puede superar el total.");
-      if (!revision) {
+      // En la cuenta del cliente se guarda directo; los errores se corrigen con Editar.
+      if (!cliente && !revision) {
         setRevision(true);
         return;
       }
@@ -408,6 +477,20 @@ export function EditorVentaRapida({
               </thead>
               <tbody>
                 {filas.map((f, i) => {
+                  if (f.tipo === "separador")
+                    return (
+                      <FilaSeparador
+                        key={f.clave}
+                        fila={f}
+                        indice={i}
+                        columnas={6}
+                        actualizar={(c) => actualizar(i, c)}
+                        quitar={() => {
+                          setFilas((fs) => fs.filter((_, n) => n !== i));
+                          setRevision(false);
+                        }}
+                      />
+                    );
                   const importe = f.descripcion.trim()
                     ? importeVisible(f)
                     : null;
@@ -490,6 +573,16 @@ export function EditorVentaRapida({
           >
             <Plus size={17} /> Agregar 5 filas
           </button>
+          {separadores && (
+            <button
+              type="button"
+              className="secundario"
+              disabled={filas.length >= 200}
+              onClick={() => setFilas(conSeparador)}
+            >
+              <SeparatorHorizontal size={17} /> Agregar separador
+            </button>
+          )}
         </section>
         <section className="panel filtros">
           <label>
@@ -568,14 +661,12 @@ export function EditorVentaRapida({
           <button disabled={ocupado}>
             {ocupado
               ? "Guardando…"
-              : revision
-                ? cliente
-                  ? "Confirmar cargo a la cuenta"
-                  : conFactura
+              : cliente
+                ? "Agregar a la cuenta"
+                : revision
+                  ? conFactura
                     ? "Registrar venta y ver factura"
                     : "Confirmar venta"
-                : cliente
-                  ? "Revisar cargo"
                   : "Revisar venta"}
           </button>
         </div>

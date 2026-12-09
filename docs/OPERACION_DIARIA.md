@@ -9,7 +9,7 @@ No limpiar, no reimportar archivos ni repetir las migraciones ya instaladas para
 ## Ventas y clientes
 
 - **Ventas → Registrar venta**: contado, 15 filas ampliables, precio editable, productos y servicios, cobro/método. El comprador es opcional y no crea una cuenta permanente. Siempre guarda la venta y cuenta una sola vez en rendimiento. «Generar factura al registrar la venta» abre su documento; sin marcar vuelve al listado. El documento también está disponible después desde la venta guardada.
-- **Clientes → Nuevo cliente**: crea una cuenta a crédito. Dentro quedan **Generar factura**, **Cargar productos** y **Registrar abono**. Los abonos reducen deuda; no suman ventas otra vez. La cuenta integra cargos y abonos migrados y locales sin fabricar facturas antiguas.
+- **Clientes → Nuevo cliente**: crea una cuenta a crédito. Dentro quedan **Generar factura**, **Agregar productos** y **Registrar abono**. Los abonos reducen deuda; no suman ventas otra vez. La cuenta integra cargos y abonos migrados y locales sin fabricar facturas antiguas.
 - **Editar datos** actualiza nombre, cédula/RIF, teléfono y dirección. Las facturas emitidas conservan su copia de los datos al emitir.
 - **Historial de facturas del cliente** sustituye a Comprobantes. Los filtros siguen cerrados inicialmente. **Más opciones** contiene CSV completo y la impresión del historial completo; el PDF para WhatsApp permanece en Generar factura.
 - **Eliminar cliente/proveedor** pide confirmación y retira del directorio conservando operaciones. Solo se permite con saldo exacto cero (cliente: todas las monedas; proveedor: compras vigentes menos pagos no anulados). No cambia el acceso de usuarios de personal.

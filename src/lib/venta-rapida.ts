@@ -7,21 +7,39 @@ export type FilaRapida = {
   descripcion: string;
   precio: string;
   variante_id: string | null;
-  tipo: "producto" | "servicio";
+  /** "separador": fila-título que agrupa las filas siguientes dentro de la misma factura. */
+  tipo: "producto" | "servicio" | "separador";
+  /** Línea ya guardada (edición de una factura existente). */
+  id?: string;
 };
 export const normalDecimal = (s: string) => s.trim().replace(",", ".");
-export function lineasRapidas(filas: FilaRapida[]): LineaVenta[] {
+/** Convierte las filas del editor en líneas; cada separador asigna su título a las filas siguientes. */
+export function filasALineas(filas: FilaRapida[]): LineaVenta[] {
+  let seccion = "";
   const activas = filas
-    .map((f, i) => ({ f, i }))
+    .map((f, i) => {
+      if (f.tipo === "separador") {
+        seccion = f.descripcion.trim();
+        if (seccion.length > 120)
+          throw new Error(
+            `Fila ${i + 1}: el separador admite hasta 120 caracteres.`,
+          );
+        return null;
+      }
+      return { f, i, seccion };
+    })
     .filter(
-      ({ f }) =>
-        f.descripcion.trim() ||
-        f.precio.trim() ||
-        (f.cantidad.trim() && f.cantidad !== "1"),
+      (x): x is { f: FilaRapida; i: number; seccion: string } =>
+        x !== null &&
+        Boolean(
+          x.f.descripcion.trim() ||
+            x.f.precio.trim() ||
+            (x.f.cantidad.trim() && x.f.cantidad !== "1"),
+        ),
     );
   if (activas.length < 1 || activas.length > 200)
     throw new Error("Completa al menos una fila y hasta 200.");
-  return activas.map(({ f, i }) => {
+  return activas.map(({ f, i, seccion }) => {
     const cantidad = normalDecimal(f.cantidad),
       precio = normalDecimal(f.precio);
     if (!f.descripcion.trim())
@@ -43,6 +61,7 @@ export function lineasRapidas(filas: FilaRapida[]): LineaVenta[] {
     )
       throw new Error(`Fila ${i + 1}: indica un precio positivo válido.`);
     return {
+      ...(f.id ? { id: f.id } : {}),
       variante_id: f.variante_id,
       descripcion: f.descripcion.trim(),
       cantidad,
@@ -53,9 +72,11 @@ export function lineasRapidas(filas: FilaRapida[]): LineaVenta[] {
         : f.tipo === "servicio"
           ? "servicio"
           : "producto_pendiente",
+      ...(seccion ? { seccion } : {}),
     };
   });
 }
+export const lineasRapidas = filasALineas;
 export function totalRapido(lineas: LineaVenta[]) {
   return lineas
     .reduce(

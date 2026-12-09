@@ -1,3 +1,12 @@
+# Factura en lista, separadores y edición · 2026-12-09
+
+- `npm test`: 57 pruebas correctas. `tests/lineas-factura.test.ts` instala todas las migraciones con SQL 023: separadores conservados al emitir, lista por factura, edición de cantidad/precio/nombre, quitar pendiente y agregar servicio, stock por diferencia neta, saldo y cargo actualizados, reintento idéntico sin duplicar, otros datos con la misma clave rechazados, versión obsoleta, total menor que lo abonado, stock insuficiente, anulación posterior devolviendo la salida neta y General denegado.
+- `npm run typecheck` y `npm run build`: correctos.
+- `CHROMIUM=/opt/pw-browsers/chromium node tests/facturacion.browser.mjs`: recorrido completo existente más separador al cargar, guardado sin Revisar/Confirmar, título y producto como filas en el historial, botón Agregar productos y dos ediciones (cantidad 3→2→3). Backend simulado; capturas revisadas a 1440.
+- Sin SQL remoto ni datos reales.
+
+---
+
 # PDF real del cliente y WhatsApp · 2026-11-23
 
 - `npm test`: 42 pruebas correctas. Nueva prueba instala todo el esquema y comprueba cuenta completa de 75 filas, PDF multipágina real y factura individual, lectura anónima de la misma copia binaria solo con token, revocación/caducidad, RLS/General y factura de otro cliente rechazada.
