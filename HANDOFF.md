@@ -1,5 +1,12 @@
 # HANDOFF · ALEXMAR
 
+## Búsqueda por aproximación · 2026-12-10
+
+Pedido: buscar por aproximación en todas las secciones; al escribir «eco» deben aparecer ya los resultados más parecidos a «eco sport». La interfaz ya buscaba mientras se escribe (FormularioVivo 220 ms, sugerencias 140 ms); el problema era el criterio en DB: clientes/proveedores no unían palabras («ecospor» no hallaba «Eco Sport»), productos no toleraba espacios en errores («ekosport»), y el orden no priorizaba inicio de palabra.
+
+SQL 024 NUEVO después de 023, sin cambios de datos ni de frontend: `texto_busqueda`, `patron_busqueda` (espacio opcional entre letras), `parecido_busqueda` (pg_trgm sobre texto y pares de palabras unidas), `rango_texto` y `rango_busqueda` redefinida (0 exacto, 1 empieza, 2 inicio de palabra, 3 dentro de palabra, 4 aproximado con palabras de 4+ letras y similitud ≥0,55, 9 nada). Parches verificados: filtrar_catalogo, buscar_productos (rango del texto una vez por producto, consulta normalizada una vez, selección materializada; aproximado = rango 5–6), buscar_clientes/proveedores (aproximado = 4). buscar_ventas, catalogo_general y ficha_proveedor_compras ya usaban rango_busqueda.
+
+Verificación: 59 pruebas (nueva `tests/busqueda-aproximada.test.ts`), typecheck y build. Medición PGlite con 1.000 productos: 80–150 ms por búsqueda frente a 90–120 ms antes (sin la materialización llegaba a 750 ms). Sin SQL remoto. Pendiente: el propietario aplica 024; Supabase real puede diferir en tiempos, revisar si el inventario crece mucho (posible índice o columna precalculada).
 ## Hoja del cliente como cuenta general y «Limpiar cuenta» · 2026-12-10
 
 Pedido del propietario: cada carga aparecía como factura aparte y un abono grande se veía partido («Cobro factura V-…» + «Abono de cuenta»). Quiere una sola cuenta: productos y abonos en una lista, abonos en verde, total = cargos − abonos. Además, con la cuenta pagada, un botón para dejar la hoja en blanco conservando el historial abajo, con papelera. Confirmó ambas cosas antes de editar. Decisión: las facturas siguen existiendo por dentro (inventario, Facturación, comprobantes); no se fusionan en una factura única.
