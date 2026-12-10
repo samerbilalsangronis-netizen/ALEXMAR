@@ -27,12 +27,13 @@ export default async function Inventario({
   const p = await searchParams;
   const { db, perfil } = await sesion();
   const edita = ["administrador", "inventario"].includes(perfil.rol);
-  const [d, opciones, respuestaGrupos] = await Promise.all([
+  const [d, opciones, respuestaGrupos, respuestaFotos] = await Promise.all([
     consultar<Pagina<Producto & { aproximado: boolean }>>("buscar_productos", {
       p: { ...p, pagina: pagina(p.pagina) },
     }),
     consultar<OpcionesCatalogo>("opciones_catalogo"),
     db.rpc("grupos_inventario", { p: { ...p } }),
+    db.rpc("fotos_vehiculos", {}),
   ]);
   if (
     respuestaGrupos.error &&
@@ -42,7 +43,6 @@ export default async function Inventario({
   const grupos = respuestaGrupos.error
     ? null
     : (respuestaGrupos.data as GruposInventario);
-  const respuestaFotos = await db.rpc("fotos_vehiculos", {});
   if (
     respuestaFotos.error &&
     !["PGRST202", "42883", "42P01"].includes(respuestaFotos.error.code)

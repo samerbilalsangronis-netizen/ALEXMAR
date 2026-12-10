@@ -6,7 +6,7 @@ Aplicación privada en español para Autoperiquitos y Rotulados Alexmar. **Entre
 
 ## Qué funciona
 
-- [Búsqueda por aproximación](docs/BUSQUEDA_APROXIMADA.md): en todos los buscadores, desde las primeras letras («eco» → Eco Sport), sin importar tildes, guiones ni espacios y tolerando errores de escritura (SQL 024).
+- [Búsqueda por aproximación](docs/BUSQUEDA_APROXIMADA.md): en todos los buscadores, desde las primeras letras («eco» → Eco Sport), sin importar tildes, guiones ni espacios y tolerando errores de escritura (SQL 024 y SQL 026, más rápida).
 
 - [Factura en lista, separadores y edición](docs/FACTURA_LISTA_EDITAR.md): cada producto en su fila dentro del historial del cliente, títulos como «Tritón» dentro de la misma factura, Agregar productos sin confirmaciones y Editar factura con saldo y stock ajustados (SQL 023).
 

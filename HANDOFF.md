@@ -1,5 +1,9 @@
 # HANDOFF · ALEXMAR
 
+## Búsqueda más rápida · 2026-12-10
+
+Pedido: «revisa por qué está como lento el sistema de búsqueda». Causas: (1) en Inventario cada letra recarga la página y `sesion()` se ejecutaba 4 veces (layout, página y cada `consultar`), cada una con getUser + mi_perfil + registrar_ingreso, más fotos en serie; (2) en DB `catalogo_organizado.texto` y el texto de 024 se recalculaban para todos los productos en cada búsqueda. Cambios: `sesion` con React `cache`, fotos en paralelo, APIs de búsqueda de facturación/compras con verificación y búsqueda en paralelo (sin devolver datos si falla); SQL 026 NUEVO tras 024: tabla `busqueda_catalogo` (texto, texto_b, texto_aprox) con disparadores, vista usando el texto guardado y `rango_texto(t,q,ap)`. Medición PGlite 1.000 productos: buscar_productos «eco» 51→35 ms, «ekosport» 101→67 ms; grupos_inventario 162–225→101–114 ms (5.000: 2×). Pendiente: el propietario aplica 024 y 026.
+
 ## Búsqueda por aproximación · 2026-12-10
 
 Pedido: buscar por aproximación en todas las secciones; al escribir «eco» deben aparecer ya los resultados más parecidos a «eco sport». La interfaz ya buscaba mientras se escribe (FormularioVivo 220 ms, sugerencias 140 ms); el problema era el criterio en DB: clientes/proveedores no unían palabras («ecospor» no hallaba «Eco Sport»), productos no toleraba espacios en errores («ekosport»), y el orden no priorizaba inicio de palabra.

@@ -1,3 +1,11 @@
+# Búsqueda más rápida · 2026-12-10
+
+- `npm test`: 63 pruebas correctas. Nueva prueba SQL 026: texto preparado igual al calculado al vuelo tras renombrar, añadir/quitar compatibilidad y clasificación; buscar_productos encuentra el nombre nuevo y por aproximación; rango idéntico al de 024.
+- `npm run typecheck` y `npm run build`: correctos.
+- Medición PGlite (1.000 y 5.000 productos sintéticos) antes de 024, con 024 y con 024+026. Sin SQL remoto ni datos reales.
+
+---
+
 # Búsqueda por aproximación · 2026-12-10
 
 - `npm test`: 59 pruebas correctas. `tests/busqueda-aproximada.test.ts` instala todas las migraciones con SQL 024 y comprueba niveles de rango, espacios/guiones opcionales («ecosport» ↔ «eco sport»), errores de escritura («ekosport», «silverao», «filtor»), ruido evitado («eco» no trae «Echeverría»), productos con aviso de aproximado, clientes, proveedores, ventas por cliente/producto y General denegado.

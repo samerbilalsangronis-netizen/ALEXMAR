@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { tipoAcceso } from "@/lib/accesos";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 export function configurado() {
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -36,7 +37,12 @@ export async function conexion() {
     },
   );
 }
-export async function sesion() {
+/**
+ * Una sola verificación de usuario por carga de página: el diseño, la página y cada
+ * consulta() comparten el resultado en vez de repetir getUser, mi_perfil y
+ * registrar_ingreso (antes 4 veces por cada letra escrita en un buscador).
+ */
+export const sesion = cache(async function sesion() {
   const db = await conexion();
   const {
     data: { user },
@@ -73,7 +79,8 @@ export async function sesion() {
     },
     user,
   };
-}
+});
+
 export async function consultar<T>(
   nombre: string,
   parametros: Record<string, unknown> = {},

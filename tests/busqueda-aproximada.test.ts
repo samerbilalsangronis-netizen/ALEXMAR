@@ -163,3 +163,40 @@ test("cada buscador muestra primero lo más parecido mientras se escribe", async
   await db.exec(`set app.usuario='${general}';`);
   await assert.rejects(nombres(db, "buscar_clientes", "eco"));
 });
+
+test("SQL 026: el texto preparado se mantiene al cambiar productos, clasificación y compatibilidades", async () => {
+  const db = await instalar();
+  await db.exec("reset role;");
+  const preparado = async () =>
+    (
+      await db.query<{ n: number }>(
+        `select count(*)::int n from alexmar.busqueda_catalogo b join alexmar.productos a on a.id=b.producto_id
+         where b.texto=alexmar.texto_producto(a.id) and b.texto_b=alexmar.texto_busqueda(b.texto)
+           and b.texto_aprox=alexmar.texto_aproximado(b.texto_b)`,
+      )
+    ).rows[0].n;
+  assert.equal(await preparado(), productos.length);
+  const { id } = (
+    await db.query<{ id: string }>(
+      "select id from alexmar.productos where nombre='TAPA ECONOLINE'",
+    )
+  ).rows[0];
+  await db.exec(`update alexmar.productos set nombre='TAPA VALVULA' where id='${id}';
+    insert into alexmar.compatibilidades(producto_id,marca,modelo) values('${id}','CHEVROLET','SILVERADO');
+    insert into alexmar.clasificaciones_catalogo(id,categoria) values('${id}','Motor');`);
+  assert.equal(await preparado(), productos.length);
+  await db.exec(`set app.usuario='${admin}';set role authenticated;`);
+  assert.ok((await nombres(db, "buscar_productos", "valvula")).includes("TAPA VALVULA"));
+  assert.ok((await nombres(db, "buscar_productos", "silverao")).includes("TAPA VALVULA"));
+  assert.ok(!(await nombres(db, "buscar_productos", "econoline")).length);
+  await db.exec("reset role;");
+  await db.exec(`delete from alexmar.compatibilidades where producto_id='${id}';delete from alexmar.clasificaciones_catalogo where id='${id}';`);
+  assert.equal(await preparado(), productos.length);
+  // Mismo resultado que calcular el rango al vuelo.
+  const r = (
+    await db.query<{ a: number; b: number }>(
+      `select count(*) filter (where alexmar.rango_texto(texto_b,'ekosport',texto_aprox)<>alexmar.rango_busqueda(texto,'ekosport'))::int a, count(*)::int b from alexmar.busqueda_catalogo`,
+    )
+  ).rows[0];
+  assert.equal(r.a, 0);
+});

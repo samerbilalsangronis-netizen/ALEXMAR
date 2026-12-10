@@ -4,25 +4,32 @@ import { pagina } from "@/lib/formatos";
 export async function GET(req: NextRequest) {
   try {
     const db = await conexion();
-    const {
-      data: { user },
-    } = await db.auth.getUser();
+    const p = req.nextUrl.searchParams;
+    // Usuario, permiso y búsqueda a la vez; nada se devuelve si falla la verificación.
+    const [
+      {
+        data: { user },
+      },
+      { data: perfil, error: fallo },
+      { data, error },
+    ] = await Promise.all([
+      db.auth.getUser(),
+      db.rpc("mi_perfil"),
+      db.rpc("buscar_productos", {
+        p: {
+          q: (p.get("q") || "").slice(0, 200),
+          pagina: pagina(p.get("pagina")),
+          estado: "activos",
+        },
+      }),
+    ]);
     if (!user)
       return NextResponse.json({ error: "Inicia sesión." }, { status: 401 });
-    const { data: perfil, error: fallo } = await db.rpc("mi_perfil");
     if (fallo || !["administrador", "inventario"].includes(perfil?.rol))
       return NextResponse.json(
         { error: "No tienes permiso para registrar compras." },
         { status: 403 },
       );
-    const p = req.nextUrl.searchParams;
-    const { data, error } = await db.rpc("buscar_productos", {
-      p: {
-        q: (p.get("q") || "").slice(0, 200),
-        pagina: pagina(p.get("pagina")),
-        estado: "activos",
-      },
-    });
     if (error) throw new Error(error.message);
     return NextResponse.json(
       {
