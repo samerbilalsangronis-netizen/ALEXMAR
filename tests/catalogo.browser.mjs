@@ -41,7 +41,7 @@ page = page
   .replace("@/lib/formatos", "../../../../src/lib/formatos")
   .replace("@/lib/catalogo", "../../../../src/lib/catalogo")
   .replace("@/components/comunes", "./comunes")
-  .replace("@/components/plegable", "./plegable")
+  .replace("@/components/menu-barra", "../../../../src/components/menu-barra")
   .replace("@/app/actions", "./actions");
 await writeFile(
   join(dir, "app/inventario/page.tsx"),
@@ -64,10 +64,6 @@ function filtrar(p){return filas.filter(a=>(!p.q||a.nombre.toLowerCase().include
 export async function sesion(){return {perfil:{rol:'ventas'},db:{rpc:async(n,{p})=>n==='fotos_vehiculos'?{data:[],error:null}:p.pendiente ? {data:null,error:{code:'PGRST202',message:'Función pendiente'}}:{data:{total:filtrar(p).length,categorias:[...new Set(filtrar(p).map(a=>a.categoria))].map(nombre=>({nombre,total:filtrar(p).filter(a=>a.categoria===nombre).length})),vehiculos:[...new Set(filtrar(p).flatMap(a=>a.vehiculos))].map(nombre=>({nombre,total:filtrar(p).filter(a=>a.vehiculos.includes(nombre)).length}))},error:null}}};}
 export async function consultar(n,{p}={p:{}}){if(n==='opciones_catalogo')return {categorias:['Iluminación','Espejos y retrovisores'],categorias_origen:['FORD','TOYOTA'],vehiculos:['Fiesta','Hilux'],marcas:[],consultas:[{nombre:'Mi Fiesta',filtros:'modelo=Fiesta'}]};const f=filtrar(p);return {total:f.length,pagina:1,paginas:1,filas:f};}
 `,
-);
-await writeFile(
-  join(dir, "app/inventario/plegable.tsx"),
-  await readFile(join(repo, "src/components/plegable.tsx")),
 );
 const sock = createServer();
 await new Promise((r) => sock.listen(0, "127.0.0.1", r));
@@ -121,38 +117,30 @@ try {
     await expect(busqueda).toBeFocused();
     await expect(busqueda).toHaveValue("fiesta");
     await p.goto(base + "/inventario");
-    await expect(
-      p.getByRole("heading", { name: "Encuentra lo que necesitas" }),
-    ).toBeVisible();
-    await p
-      .getByRole("button", { name: "Minimizar categorías y vehículos" })
-      .click();
-    await expect(
-      p.getByRole("heading", { name: "Encuentra lo que necesitas" }),
-    ).toBeHidden();
-    await expect(
-      p.getByRole("textbox", { name: "Buscar productos" }),
-    ).toBeVisible();
-    await p.reload();
-    await expect(
-      p.getByRole("button", { name: "Mostrar categorías y vehículos" }),
-    ).toBeVisible();
-    await p
-      .getByRole("button", { name: "Mostrar categorías y vehículos" })
-      .click();
-    await p
-      .getByRole("button", { name: "Minimizar filtros personalizados" })
-      .click();
+    // Barra compacta: los resultados quedan visibles sin desplazarse.
+    const caja = await p.locator(".producto").first().boundingBox();
+    if (!caja || caja.y > height)
+      throw new Error("El primer producto quedó fuera de la pantalla");
     await expect(p.locator(".filtro-categoria")).toBeHidden();
-    await expect(
-      p.getByRole("textbox", { name: "Buscar productos" }),
-    ).toBeVisible();
-    await p.reload();
-    await expect(
-      p.getByRole("button", { name: "Mostrar filtros personalizados" }),
-    ).toBeVisible();
+    await p.locator("summary").filter({ hasText: "Disponibilidad" }).click();
     await p
-      .getByRole("button", { name: "Mostrar filtros personalizados" })
+      .locator(".filtro-stock label")
+      .filter({ hasText: "Disponible" })
+      .click();
+    await expect(p).toHaveURL(/stock=disponible/);
+    await expect(p.locator(".filtro-stock")).toBeHidden();
+    await expect(
+      p.getByRole("link", { name: "Quitar Existencias: Disponible" }),
+    ).toBeVisible();
+    await p.getByRole("link", { name: "Limpiar", exact: true }).click();
+    await expect(p).not.toHaveURL(/stock=/);
+    await p.locator("summary").filter({ hasText: "Pieza" }).click();
+    await expect(p.locator(".filtro-categoria")).toBeVisible();
+    await p.keyboard.press("Escape");
+    await expect(p.locator(".filtro-categoria")).toBeHidden();
+    await p
+      .locator("summary")
+      .filter({ hasText: "Explorar con fotos" })
       .click();
     await p.getByRole("link", { name: "Por vehículo", exact: true }).click();
     await expect(
@@ -183,7 +171,7 @@ try {
   ).toBeVisible();
   await expect(p.locator(".producto")).toHaveCount(2);
   console.log(
-    "Navegador: grupos categoría/vehículo, Fiesta filtrado, retorno a ficha, 1440/390 px sin desbordamiento y catálogo disponible sin SQL 005. Datos sintéticos/sesión simulada; sin conexiones a Supabase.",
+    "Navegador: barra compacta con menús, chips y Limpiar, grupos categoría/vehículo, Fiesta filtrado, retorno a ficha, 1440/390 px sin desbordamiento y catálogo disponible sin SQL 005. Datos sintéticos/sesión simulada; sin conexiones a Supabase.",
   );
 } finally {
   await browser?.close();

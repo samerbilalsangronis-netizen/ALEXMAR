@@ -49,7 +49,7 @@ export function FiltroVisual({
   nombre: string;
   titulo: string;
   valor: string;
-  opciones: { valor: string; texto: string }[];
+  opciones: { valor: string; texto: string; total?: number }[];
 }) {
   return (
     <fieldset className={"filtro-visual filtro-" + nombre}>
@@ -66,8 +66,9 @@ export function FiltroVisual({
                 defaultChecked={valor === o.valor}
                 onChange={(e) => e.currentTarget.form?.requestSubmit()}
               />
-              <Icono size={21} aria-hidden="true" />
+              <Icono size={16} aria-hidden="true" />
               <span>{o.texto}</span>
+              {o.total !== undefined && <small>{o.total}</small>}
               <Check className="marca-elegida" size={14} aria-hidden="true" />
             </label>
           );

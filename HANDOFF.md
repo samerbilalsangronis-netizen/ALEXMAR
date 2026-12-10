@@ -10,6 +10,14 @@ Interfaz: productos en filas planas con fecha y saldo acumulado, «Editar» en l
 
 Pendiente: el propietario aplica 025 en SQL Editor y recarga el despliegue.
 
+## Catálogo: filtros en una barra compacta · 2026-12-09
+
+Pedido del propietario: los bloques «Categorías y vehículos» y «Filtros personalizados» ocupaban mucho alto y obligaban a deslizar para ver los primeros productos. Ahora el buscador y los filtros comparten un solo panel: botones pequeños (Vehículo, Pieza, Disponibilidad, Precio, Ordenar, Más filtros, Explorar con fotos, Guardadas) que abren menús flotantes encima de los resultados, sin empujarlos. Los filtros aplicados se ven como chips en línea con «Limpiar». Orden=relevancia y estado=activos ya no aparecen como chips porque son los valores por defecto. En el teléfono la barra se desliza de lado y cada menú sale desde abajo. El explorador con fotos y la subida de fotos de vehículo siguen dentro de «Explorar con fotos». Sin SQL nuevo.
+
+Componente nuevo `src/components/menu-barra.tsx` (cierra al elegir, al pulsar fuera o con Escape; un menú a la vez). `FormularioVivo` ignora ahora los campos de archivo para que subir una foto no dispare una búsqueda.
+
+Verificación: 57 pruebas, typecheck y build correctos; `tests/catalogo.browser.mjs` actualizado y aprobado (primer producto visible sin desplazarse, menú, chip, Limpiar, Escape, grupos por vehículo, 1440/390 sin desbordamiento). La parte de inventario de `tests/redisenio.browser.mjs` está adaptada y aprueba; ese archivo ya fallaba antes de este cambio en `/facturacion/nueva` (simulación sin SQL 018), sin relación con el catálogo.
+
 ## Factura en lista, separadores y edición directa · 2026-12-09
 
 Pedido del propietario: en la cuenta del cliente la factura se veía como párrafo; quiere lista de productos, botón **Agregar productos**, separadores dentro de la misma factura (ej. «Cargo 1722», «Tritón»), cargar sin confirmaciones y poder editar después. Decisiones confirmadas por el propietario: separador = fila-título dentro de una factura (no grupos de cuenta independientes); guardado = un solo botón directo.

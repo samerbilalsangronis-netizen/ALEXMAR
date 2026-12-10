@@ -3854,6 +3854,282 @@ tr.fila-separador input {
 }
 .papel-seccion td { padding-top: 10px; border-bottom: 1px solid currentColor; }
 
+/* Catálogo: buscador y filtros en una sola barra compacta.
+   Los menús se superponen a los resultados en lugar de empujarlos. */
+.barra-catalogo {
+  position: relative;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+.barra-catalogo .busqueda input {
+  min-height: 44px;
+}
+.barra-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.barra-filtros .estado-busqueda {
+  font-size: 11px;
+  color: var(--gris);
+  margin-left: auto;
+  visibility: hidden;
+}
+.barra-filtros[aria-busy="true"] .estado-busqueda {
+  visibility: visible;
+}
+.menu-barra {
+  position: relative;
+}
+.menu-barra.menu-ancho {
+  position: static;
+}
+.menu-barra > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--superficie);
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  user-select: none;
+}
+.menu-barra > summary::-webkit-details-marker {
+  display: none;
+}
+.menu-barra > summary:hover {
+  border-color: var(--gris);
+}
+.menu-barra > summary:focus-visible {
+  outline: 3px solid var(--acento);
+  outline-offset: 2px;
+}
+.menu-barra > summary > svg:first-child {
+  color: var(--gris);
+}
+.menu-barra > summary b {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+.menu-barra > summary .flecha {
+  color: var(--gris);
+  transition: transform 0.15s;
+}
+.menu-barra[open] > summary {
+  border-color: var(--tinta);
+}
+.menu-barra[open] > summary .flecha {
+  transform: rotate(180deg);
+}
+.menu-barra.activo > summary {
+  background: var(--acento-suave);
+  border-color: var(--acento);
+  color: var(--acento);
+}
+.menu-barra.activo > summary > svg {
+  color: var(--acento);
+}
+details.menu-barra[open] > summary {
+  margin-bottom: 0;
+}
+.menu-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 270px;
+  max-width: min(360px, calc(100vw - 32px));
+  max-height: min(60vh, 460px);
+  overflow: auto;
+  padding: 6px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px #18212a24;
+}
+.menu-ancho > .menu-panel {
+  left: 16px;
+  right: 16px;
+  top: calc(100% - 6px);
+  max-width: none;
+  max-height: min(70vh, 640px);
+  padding: 16px;
+}
+.menu-panel .filtro-visual legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.menu-panel .opciones-visuales,
+.menu-panel .filtro-categoria .opciones-visuales {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.menu-panel .opcion-visual,
+.menu-panel .filtro-categoria .opcion-visual {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 13px;
+}
+.menu-panel .opcion-visual:hover {
+  background: var(--elevado);
+}
+.menu-panel .opcion-visual > svg:first-of-type {
+  color: var(--gris);
+}
+.menu-panel .opcion-visual:has(input:checked) {
+  background: var(--acento-suave);
+}
+.menu-panel .opcion-visual:has(input:checked) > svg:first-of-type {
+  color: var(--acento);
+}
+.menu-panel .opcion-visual small {
+  margin-left: auto;
+  color: var(--gris);
+  font-size: 11px;
+  font-weight: 500;
+}
+.menu-panel .opcion-visual .marca-elegida {
+  margin-left: auto;
+}
+.menu-panel .opcion-visual small + .marca-elegida {
+  margin-left: 0;
+}
+.lista-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lista-menu a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.lista-menu a:hover {
+  background: var(--elevado);
+}
+.lista-menu a[aria-current] {
+  background: var(--acento-suave);
+  color: var(--acento);
+  font-weight: 700;
+}
+.lista-menu small {
+  color: var(--gris);
+  font-size: 11px;
+}
+.lista-menu .volver-menu {
+  color: var(--acento);
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--borde);
+  border-radius: 8px 8px 0 0;
+  margin-bottom: 4px;
+}
+.menu-panel .filtros {
+  margin-bottom: 12px;
+}
+.menu-panel .encabezado-grupos {
+  margin-bottom: 14px;
+}
+.menu-panel .encabezado-grupos p {
+  margin: 0;
+  font-size: 12px;
+}
+.chips-activos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.chips-activos a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 8px 4px 11px;
+  border-radius: 999px;
+  background: var(--acento-suave);
+  color: var(--acento);
+  font-size: 12px;
+  font-weight: 600;
+}
+.chips-activos a span {
+  font-weight: 500;
+  opacity: 0.8;
+}
+.chips-activos a:hover {
+  box-shadow: inset 0 0 0 1px var(--acento);
+}
+.chips-activos .limpiar {
+  background: transparent;
+  color: var(--gris);
+  font-weight: 500;
+  text-decoration: underline;
+  padding-inline: 6px;
+}
+@media (max-width: 700px) {
+  .barra-catalogo {
+    padding: 10px;
+  }
+  /* En el teléfono la barra se desliza de lado y los menús salen desde abajo. */
+  .barra-filtros {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -10px;
+    padding-inline: 10px;
+  }
+  .barra-filtros::-webkit-scrollbar {
+    display: none;
+  }
+  .barra-filtros .estado-busqueda {
+    display: none;
+  }
+  .menu-barra > summary {
+    min-height: 38px;
+  }
+  .menu-panel,
+  .menu-ancho > .menu-panel {
+    position: fixed;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    min-width: 0;
+    max-width: none;
+    max-height: 72vh;
+    padding: 10px;
+    border-radius: 16px;
+    box-shadow: 0 -8px 40px #18212a40;
+  }
+  .menu-panel .filtros {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+}
+
 /* Hoja del cliente como cuenta general (SQL 025): abonos en verde e historial anterior. */
 table.hoja-cuenta tr.fila-abono td {
   background: var(--verde-fondo);
