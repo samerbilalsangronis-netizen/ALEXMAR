@@ -86,8 +86,8 @@ export function AbonoCuenta({ id, saldo }: { id: string; saldo: string }) {
         </p>
       )}
       <p className="muted">
-        Se aplica al saldo acumulado y después a los comprobantes pendientes por
-        antigüedad. Solo registra dinero que ya recibiste.
+        Se resta del total de la cuenta y aparece en una sola fila en verde.
+        Solo registra dinero que ya recibiste.
       </p>
       <form
         className="filtros"

@@ -3853,3 +3853,21 @@ tr.fila-separador input {
   font-weight: 700;
 }
 .papel-seccion td { padding-top: 10px; border-bottom: 1px solid currentColor; }
+
+/* Hoja del cliente como cuenta general (SQL 025): abonos en verde e historial anterior. */
+table.hoja-cuenta tr.fila-abono td {
+  background: var(--verde-fondo);
+  color: var(--verde);
+  font-weight: 600;
+}
+.limpiar-cuenta {
+  margin-block: 12px;
+}
+.bloque-corte {
+  padding-block: 12px;
+  border-top: 1px solid var(--borde);
+}
+.bloque-corte > .acciones {
+  justify-content: space-between;
+  align-items: center;
+}
