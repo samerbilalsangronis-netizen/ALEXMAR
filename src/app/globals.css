@@ -4147,3 +4147,62 @@ table.hoja-cuenta tr.fila-abono td {
   justify-content: space-between;
   align-items: center;
 }
+
+/* Productos repetidos y papelera (SQL 027) */
+.repetidos-pestanas,
+.repetidos-nivel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  margin: 0.75rem 0;
+}
+.repetidos-grupos {
+  display: grid;
+  gap: 1rem;
+}
+.repetidos-grupo header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+}
+.repetidos-grupo ul,
+.repetidos-papelera {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+.repetidos-papelera {
+  padding: 0.5rem 1rem;
+}
+.repetidos-grupo li,
+.repetidos-papelera li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--borde, rgba(127, 127, 127, 0.25));
+}
+.repetidos-grupo li:last-child,
+.repetidos-papelera li:last-child {
+  border-bottom: 0;
+}
+.repetidos-grupo li > div,
+.repetidos-papelera li > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.repetidos-grupo li a,
+.repetidos-papelera li a {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.repetidos-grupo li button,
+.repetidos-papelera li button {
+  flex: none;
+  white-space: nowrap;
+}

@@ -172,6 +172,11 @@ export default async function Inventario({
         <Link className="boton secundario" href="/inventario/pendientes">
           Productos sin cargar
         </Link>
+        {perfil.rol === "administrador" && (
+          <Link className="boton secundario" href="/inventario/repetidos">
+            Productos repetidos
+          </Link>
+        )}
       </Cabecera>
       <Avisos p={p} />
       <div className="aviso-imagenes">

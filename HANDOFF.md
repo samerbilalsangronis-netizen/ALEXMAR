@@ -1,5 +1,15 @@
 # HANDOFF · ALEXMAR
 
+## Productos repetidos y papelera · 2026-12-10
+
+Pedido: «siento que tengo productos repetidos… revisa el inventario, busca similitudes y dame la opción de eliminar productos». Se ofreció también unir existencias; el propietario eligió **solo papelera** (sin mover stock entre productos). Sin acceso a los datos reales: se construyó la herramienta, no se revisó su inventario desde desarrollo.
+
+SQL 027 NUEVO después de 026: `productos_repetidos(p)` (admin) compara los productos activos por nombre sin tildes/símbolos (pg_trgm, con y sin espacios) y por referencia igual (3+ caracteres); devuelve pares (motivo, parecido) y datos de cada producto (precio, stock, ventas no anuladas, compras). Umbral 0,40–0,95, por defecto 0,6; máximo 3.000 pares. `descartar_repetidos` guarda «no son repetidos» (tabla `repetidos_descartados`, a<b). `papelera_producto` pone activo=false/true (nunca borra; rechaza productos con reserva activa) y registra quién/por qué en `papelera_productos`. `papelera_productos(p)` lista inactivos con paginación real (hay_mas). Facturas, compras, existencias y cuentas no cambian.
+
+Interfaz: Inventario → «Productos repetidos» (solo administrador): grupos (unión de pares en `src/lib/repetidos.ts`), nivel Muy parecidos/Parecidos/Algo parecidos, botón Papelera por producto, «No son repetidos» por grupo y pestaña Papelera con Restaurar. Sin 027 muestra el aviso para activarlo.
+
+Verificación: 69 pruebas (nueva `tests/productos-repetidos.test.ts`), typecheck y build; `CHROMIUM=/opt/pw-browsers/chromium node tests/repetidos.browser.mjs` correcto (1440/390). Medición PGlite 1.008 productos: ~4 s (comparación de todos contra todos; Postgres real debería ser bastante más rápido). Si el inventario crece mucho, considerar precalcular la clave de nombre con índice de trigramas. Pendiente: el propietario aplica 027 en SQL Editor.
+
 ## Búsqueda más rápida · 2026-12-10
 
 Pedido: «revisa por qué está como lento el sistema de búsqueda». Causas: (1) en Inventario cada letra recarga la página y `sesion()` se ejecutaba 4 veces (layout, página y cada `consultar`), cada una con getUser + mi_perfil + registrar_ingreso, más fotos en serie; (2) en DB `catalogo_organizado.texto` y el texto de 024 se recalculaban para todos los productos en cada búsqueda. Cambios: `sesion` con React `cache`, fotos en paralelo, APIs de búsqueda de facturación/compras con verificación y búsqueda en paralelo (sin devolver datos si falla); SQL 026 NUEVO tras 024: tabla `busqueda_catalogo` (texto, texto_b, texto_aprox) con disparadores, vista usando el texto guardado y `rango_texto(t,q,ap)`. Medición PGlite 1.000 productos: buscar_productos «eco» 51→35 ms, «ekosport» 101→67 ms; grupos_inventario 162–225→101–114 ms (5.000: 2×). Pendiente: el propietario aplica 024 y 026.
