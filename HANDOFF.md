@@ -1,5 +1,15 @@
 # HANDOFF · ALEXMAR
 
+## Hoja del cliente como cuenta general y «Limpiar cuenta» · 2026-12-10
+
+Pedido del propietario: cada carga aparecía como factura aparte y un abono grande se veía partido («Cobro factura V-…» + «Abono de cuenta»). Quiere una sola cuenta: productos y abonos en una lista, abonos en verde, total = cargos − abonos. Además, con la cuenta pagada, un botón para dejar la hoja en blanco conservando el historial abajo, con papelera. Confirmó ambas cosas antes de editar. Decisión: las facturas siguen existiendo por dentro (inventario, Facturación, comprobantes); no se fusionan en una factura única.
+
+SQL 025 NUEVO después de 023 (independiente de 024): `alexmar.movimientos_hoja` agrupa al mostrar los asientos de un mismo abono de cuenta o corrección (enlace por `aplicaciones`; cobros por venta+importe+momento) en una fila «Abono · método»; no modifica asientos. `alexmar.hoja_cuenta` = lógica vigente de `estado_cliente` (022) + bloque por cortes; `estado_cliente` (misma firma) muestra el bloque actual y `final` sigue siendo el saldo real total. Tabla `cortes_cuenta`; `limpiar_cuenta_cliente` (admin, saldo 0 en todas las monedas, idempotente), `papelera_corte_cliente` (oculta/restaura, nunca borra), `cortes_cliente`, `estado_corte_cliente`. Pruebas en tests/cuenta-general.test.ts.
+
+Interfaz: productos en filas planas con fecha y saldo acumulado, «Editar» en la primera fila de cada carga, abonos en verde (pantalla, PDF e impresión), «Limpiar cuenta» solo con saldo 0, sección «Historial anterior» con Ver / Enviar a papelera / Restaurar. Sin 025 la hoja funciona sin limpieza. PDF: cada producto en su propia fila (aplanarCuenta) y abonos en una fila verde. CSV: abonos en una fila; cada carga sigue en una fila con sus productos en la descripción.
+
+Pendiente: el propietario aplica 025 en SQL Editor y recarga el despliegue.
+
 ## Catálogo: filtros en una barra compacta · 2026-12-09
 
 Pedido del propietario: los bloques «Categorías y vehículos» y «Filtros personalizados» ocupaban mucho alto y obligaban a deslizar para ver los primeros productos. Ahora el buscador y los filtros comparten un solo panel: botones pequeños (Vehículo, Pieza, Disponibilidad, Precio, Ordenar, Más filtros, Explorar con fotos, Guardadas) que abren menús flotantes encima de los resultados, sin empujarlos. Los filtros aplicados se ven como chips en línea con «Limpiar». Orden=relevancia y estado=activos ya no aparecen como chips porque son los valores por defecto. En el teléfono la barra se desliza de lado y cada menú sale desde abajo. El explorador con fotos y la subida de fotos de vehículo siguen dentro de «Explorar con fotos». Sin SQL nuevo.

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import Decimal from "decimal.js";
 import { fecha, monto } from "./formatos";
 import type { Venta } from "./ventas";
+import { type FacturaCuenta, aplanarCuenta } from "./lineas-cuenta";
 import type { Estado } from "@/app/(privado)/clientes/[id]/page";
 function dinero(s: string | undefined) {
   if (s === undefined) return "—";
@@ -12,7 +13,13 @@ function dinero(s: string | undefined) {
   return monto(s) + (n.eq(n.toDecimalPlaces(2)) ? "" : " [" + s + "]");
 }
 export type DatosPdfCliente =
-  | { tipo: "cuenta"; cuenta: Estado; generado: string }
+  | {
+      tipo: "cuenta";
+      cuenta: Estado;
+      generado: string;
+      /** Productos de cada carga (SQL 023); se imprimen en filas separadas. */
+      facturas?: FacturaCuenta[];
+    }
   | { tipo: "factura"; factura: Venta; generado: string };
 function partir(texto: string, fuente: PDFFont, tamano: number, ancho: number) {
   const lineas: string[] = [];
@@ -73,8 +80,10 @@ export async function crearPdfCliente(
   let page = pdf.addPage([595.28, 841.89]),
     y = 800;
   let cabeceraContinuacion: (() => void) | null = null;
-  function texto(t: string, x = 40, size = 10, f = font) {
-    page.drawText(t, { x, y, size, font: f, color: rgb(0.1, 0.15, 0.19) });
+  const tinta = rgb(0.1, 0.15, 0.19),
+    verde = rgb(0.09, 0.45, 0.36);
+  function texto(t: string, x = 40, size = 10, f = font, color = tinta) {
+    page.drawText(t, { x, y, size, font: f, color });
   }
   function nueva() {
     page = pdf.addPage([595.28, 841.89]);
@@ -127,7 +136,7 @@ export async function crearPdfCliente(
     datos.tipo === "cuenta" ? [40, 100, 342, 413, 482] : [40, 315, 386, 480];
   const anchos =
     datos.tipo === "cuenta" ? [56, 235, 65, 65, 70] : [267, 62, 84, 70];
-  function fila(celdas: string[], cabecera = false) {
+  function fila(celdas: string[], cabecera = false, color = tinta) {
     const f = cabecera ? bold : font,
       size = cabecera ? 8 : 9;
     const envueltas = celdas.map((c, i) => partir(c, f, size, anchos[i] - 7));
@@ -137,7 +146,8 @@ export async function crearPdfCliente(
         nueva();
       }
       for (let i = 0; i < celdas.length; i++) {
-        if (envueltas[i][j]) texto(envueltas[i][j], columnas[i], size, f);
+        if (envueltas[i][j])
+          texto(envueltas[i][j], columnas[i], size, f, color);
       }
       y -= 14;
     }
@@ -153,7 +163,7 @@ export async function crearPdfCliente(
     cabeceraContinuacion = () =>
       fila(["Fecha", "Producto / movimiento", "Cargo", "Abono", "Saldo"], true);
     cabeceraContinuacion();
-    for (const m of datos.cuenta.filas) {
+    for (const m of aplanarCuenta(datos.cuenta.filas, datos.facturas || [])) {
       const descripcion =
         m.descripcion +
         (m.cantidad && m.cantidad !== "null"
@@ -162,13 +172,17 @@ export async function crearPdfCliente(
         (m.precio_unitario && m.precio_unitario !== "null"
           ? " · Precio: " + m.precio_unitario
           : "");
-      fila([
-        fecha(m.fecha),
-        descripcion,
-        m.tipo === "CARGO" ? dinero(m.importe) : "—",
-        m.tipo === "ABONO" ? dinero(m.importe) : "—",
-        dinero(m.saldo),
-      ]);
+      fila(
+        [
+          fecha(m.fecha),
+          descripcion,
+          m.tipo === "CARGO" ? dinero(m.importe) : "—",
+          m.tipo === "ABONO" ? dinero(m.importe) : "—",
+          dinero(m.saldo),
+        ],
+        false,
+        m.tipo === "ABONO" ? verde : tinta,
+      );
     }
     cabeceraContinuacion = null;
     bloque("Total cargado: " + dinero(datos.cuenta.cargos));

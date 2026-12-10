@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { conexion } from "@/lib/supabase";
 import { mismoOrigen } from "@/lib/origen";
 import { crearPdfCliente, type DatosPdfCliente } from "@/lib/pdf-cliente";
+import type { FacturaCuenta } from "@/lib/lineas-cuenta";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export async function POST(
@@ -81,7 +82,32 @@ export async function POST(
           );
         throw new Error(error.message);
       }
-      datos = { tipo: "cuenta", cuenta: data, generado: data.generado };
+      // Productos de cada carga para imprimirlos en filas separadas (SQL 023).
+      const ids = (
+        data.filas as { id: string; tipo: string; descripcion: string }[]
+      )
+        .filter(
+          (m) => m.tipo === "CARGO" && m.descripcion.startsWith("Factura "),
+        )
+        .map((m) => m.id);
+      const facturas: FacturaCuenta[] = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const r = await db.rpc("lineas_cuenta_cliente", {
+          p_cliente: id,
+          p_movimientos: ids.slice(i, i + 100),
+        });
+        if (r.error) {
+          if (r.error.code === "PGRST202") break;
+          throw new Error(r.error.message);
+        }
+        facturas.push(...(r.data as FacturaCuenta[]));
+      }
+      datos = {
+        tipo: "cuenta",
+        cuenta: data,
+        generado: data.generado,
+        facturas,
+      };
     }
     const pdf = await crearPdfCliente(datos);
     if (pdf.byteLength > 4194304)

@@ -1,3 +1,4 @@
+import DecimalBase from "decimal.js";
 /** Línea de una factura mostrada en el historial del cliente (SQL 023). */
 export type LineaCuenta = {
   id: string;
@@ -34,4 +35,57 @@ export function agruparPorSeccion(lineas: LineaCuenta[]) {
     else grupos.push({ seccion: s, lineas: [l] });
   }
   return grupos;
+}
+
+export type FilaPlana = {
+  fecha: string;
+  descripcion: string;
+  tipo: string;
+  importe: string;
+  saldo: string;
+  cantidad?: string | null;
+  precio_unitario?: string | null;
+};
+
+/**
+ * Convierte cada carga con productos en una fila por producto, con su saldo
+ * acumulado. Si los productos no suman el cargo (descuento), añade el ajuste.
+ */
+export function aplanarCuenta(
+  filas: (FilaPlana & { id: string })[],
+  facturas: FacturaCuenta[],
+): FilaPlana[] {
+  const porMovimiento = new Map(facturas.map((f) => [f.movimiento_id, f]));
+  const salida: FilaPlana[] = [];
+  for (const m of filas) {
+    const f = porMovimiento.get(m.id);
+    if (!f || !f.lineas.length) {
+      salida.push(m);
+      continue;
+    }
+    let saldo = new DecimalBase(m.saldo).minus(m.importe);
+    for (const l of f.lineas) {
+      saldo = saldo.plus(l.importe);
+      salida.push({
+        fecha: m.fecha,
+        descripcion: (l.seccion ? l.seccion + " · " : "") + l.descripcion,
+        tipo: "CARGO",
+        importe: l.importe,
+        saldo: saldo.toFixed(),
+        cantidad: l.cantidad.includes(".")
+          ? l.cantidad.replace(/\.?0+$/, "")
+          : l.cantidad,
+        precio_unitario: l.precio,
+      });
+    }
+    if (!saldo.eq(m.saldo))
+      salida.push({
+        fecha: m.fecha,
+        descripcion: "Descuento / ajuste de la carga",
+        tipo: "CARGO",
+        importe: new DecimalBase(m.saldo).minus(saldo).toFixed(),
+        saldo: m.saldo,
+      });
+  }
+  return salida;
 }
