@@ -5,6 +5,7 @@ import { join } from "node:path";
 import Decimal from "decimal.js";
 import { fecha, monto } from "./formatos";
 import type { Venta } from "./ventas";
+import { type FacturaCuenta, aplanarCuenta } from "./lineas-cuenta";
 import type { Estado } from "@/app/(privado)/clientes/[id]/page";
 function dinero(s: string | undefined) {
   if (s === undefined) return "—";
@@ -12,7 +13,13 @@ function dinero(s: string | undefined) {
   return monto(s) + (n.eq(n.toDecimalPlaces(2)) ? "" : " [" + s + "]");
 }
 export type DatosPdfCliente =
-  | { tipo: "cuenta"; cuenta: Estado; generado: string }
+  | {
+      tipo: "cuenta";
+      cuenta: Estado;
+      generado: string;
+      /** Productos de cada carga (SQL 023); se imprimen en filas separadas. */
+      facturas?: FacturaCuenta[];
+    }
   | { tipo: "factura"; factura: Venta; generado: string };
 function partir(texto: string, fuente: PDFFont, tamano: number, ancho: number) {
   const lineas: string[] = [];
@@ -156,7 +163,7 @@ export async function crearPdfCliente(
     cabeceraContinuacion = () =>
       fila(["Fecha", "Producto / movimiento", "Cargo", "Abono", "Saldo"], true);
     cabeceraContinuacion();
-    for (const m of datos.cuenta.filas) {
+    for (const m of aplanarCuenta(datos.cuenta.filas, datos.facturas || [])) {
       const descripcion =
         m.descripcion +
         (m.cantidad && m.cantidad !== "null"

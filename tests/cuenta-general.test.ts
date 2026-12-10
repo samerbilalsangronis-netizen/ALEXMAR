@@ -150,3 +150,69 @@ test("limpiar cuenta: solo con saldo 0, deja la hoja en blanco y guarda el histo
     await db.close();
   }
 });
+
+test("PDF: cada producto de una carga va en su propia fila con saldo acumulado", async () => {
+  const { aplanarCuenta } = await import("../src/lib/lineas-cuenta");
+  const L = (id: string, c: string, p: string, i: string) => ({
+    id,
+    variante_id: null,
+    descripcion: "P" + id,
+    cantidad: c,
+    precio: p,
+    importe: i,
+    seccion: null,
+    clase_linea: "producto" as const,
+    fija: false,
+  });
+  const filas = aplanarCuenta(
+    [
+      {
+        id: "a",
+        fecha: "2026-11-01",
+        descripcion: "Faro",
+        tipo: "CARGO",
+        importe: "20",
+        saldo: "20",
+      },
+      {
+        id: "b",
+        fecha: "2026-11-02",
+        descripcion: "Factura V-000001",
+        tipo: "CARGO",
+        importe: "45",
+        saldo: "65",
+      },
+      {
+        id: "c",
+        fecha: "2026-11-03",
+        descripcion: "Abono · Zelle",
+        tipo: "ABONO",
+        importe: "65",
+        saldo: "0",
+      },
+    ],
+    [
+      {
+        movimiento_id: "b",
+        venta_id: "v",
+        numero: 1,
+        version: 1,
+        estado: "confirmada",
+        total: "45",
+        editable: true,
+        lineas: [L("1", "2.0000", "10", "20"), L("2", "1", "30", "30")],
+      },
+    ],
+  );
+  assert.deepEqual(
+    filas.map((f) => [f.descripcion, f.importe, f.saldo]),
+    [
+      ["Faro", "20", "20"],
+      ["P1", "20", "40"],
+      ["P2", "30", "70"],
+      ["Descuento / ajuste de la carga", "-5", "65"],
+      ["Abono · Zelle", "65", "0"],
+    ],
+  );
+  assert.equal(filas[1].cantidad, "2");
+});

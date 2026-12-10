@@ -6,7 +6,7 @@ Pedido del propietario: cada carga aparecía como factura aparte y un abono gran
 
 SQL 025 NUEVO después de 023 (independiente de 024): `alexmar.movimientos_hoja` agrupa al mostrar los asientos de un mismo abono de cuenta o corrección (enlace por `aplicaciones`; cobros por venta+importe+momento) en una fila «Abono · método»; no modifica asientos. `alexmar.hoja_cuenta` = lógica vigente de `estado_cliente` (022) + bloque por cortes; `estado_cliente` (misma firma) muestra el bloque actual y `final` sigue siendo el saldo real total. Tabla `cortes_cuenta`; `limpiar_cuenta_cliente` (admin, saldo 0 en todas las monedas, idempotente), `papelera_corte_cliente` (oculta/restaura, nunca borra), `cortes_cliente`, `estado_corte_cliente`. Pruebas en tests/cuenta-general.test.ts.
 
-Interfaz: productos en filas planas con fecha y saldo acumulado, «Editar» en la primera fila de cada carga, abonos en verde (pantalla, PDF e impresión), «Limpiar cuenta» solo con saldo 0, sección «Historial anterior» con Ver / Enviar a papelera / Restaurar. Sin 025 la hoja funciona sin limpieza. PDF/CSV: abonos en una fila; cada carga sigue en una fila con sus productos en la descripción.
+Interfaz: productos en filas planas con fecha y saldo acumulado, «Editar» en la primera fila de cada carga, abonos en verde (pantalla, PDF e impresión), «Limpiar cuenta» solo con saldo 0, sección «Historial anterior» con Ver / Enviar a papelera / Restaurar. Sin 025 la hoja funciona sin limpieza. PDF: cada producto en su propia fila (aplanarCuenta) y abonos en una fila verde. CSV: abonos en una fila; cada carga sigue en una fila con sus productos en la descripción.
 
 Pendiente: el propietario aplica 025 en SQL Editor y recarga el despliegue.
 
