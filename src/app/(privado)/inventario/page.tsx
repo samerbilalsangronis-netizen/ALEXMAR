@@ -37,20 +37,10 @@ export default async function Inventario({
     db.rpc("grupos_inventario", { p: { ...p } }),
     db.rpc("fotos_vehiculos", {}),
   ]);
-  if (
-    respuestaGrupos.error &&
-    !["PGRST202", "42883"].includes(respuestaGrupos.error.code)
-  )
-    throw new Error(respuestaGrupos.error.message);
-  const grupos = respuestaGrupos.error
-    ? null
-    : (respuestaGrupos.data as GruposInventario);
-  if (
-    respuestaFotos.error &&
-    !["PGRST202", "42883", "42P01"].includes(respuestaFotos.error.code)
-  )
-    throw new Error(respuestaFotos.error.message);
-  const fotosActivas = !respuestaFotos.error;
+  if (respuestaGrupos.error) throw new Error(respuestaGrupos.error.message);
+  const grupos = respuestaGrupos.data as GruposInventario | null;
+  if (respuestaFotos.error) throw new Error(respuestaFotos.error.message);
+  const fotosActivas = true;
   const fotos: Record<string, string> = {};
   const listaFotos = (respuestaFotos.data || []) as {
     nombre: string;
@@ -184,29 +174,6 @@ export default async function Inventario({
         </span>
         <Link href="/inventario/imagenes">Ver colección y descargar ↗</Link>
       </div>
-      {!grupos && (
-        <section className="aviso">
-          <strong>
-            La organización por piezas y vehículos está pendiente de activar.
-          </strong>{" "}
-          {edita ? (
-            <span>
-              Aplica la{" "}
-              <a
-                href="https://github.com/samerbilalsangronis-netizen/ALEXMAR/blob/main/supabase/migrations/20261115000500_catalogo_organizado.sql"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                actualización de clasificación
-              </a>{" "}
-              en el proyecto nuevo. Tus productos siguen disponibles abajo; no
-              necesitas importarlos de nuevo.
-            </span>
-          ) : (
-            "El administrador debe activar esta función. Tus productos siguen disponibles abajo."
-          )}
-        </section>
-      )}
       <section className="panel buscador barra-catalogo">
         <div className="busqueda">
           <Search size={20} />
@@ -498,19 +465,6 @@ export default async function Inventario({
                   </Link>
                 </nav>
               </div>
-              {perfil.rol === "administrador" && !fotosActivas && (
-                <p className="aviso">
-                  Para añadir fotos originales, activa{" "}
-                  <a
-                    href="https://github.com/samerbilalsangronis-netizen/ALEXMAR/blob/main/supabase/migrations/20261117000900_graficos_fotos_vehiculos.sql"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    SQL 009
-                  </a>{" "}
-                  una vez.
-                </p>
-              )}
               <div className="grupos-inventario">
                 {seleccionados.map((g) => (
                   <article className="tarjeta-grupo" key={g.nombre}>

@@ -1,5 +1,9 @@
 # HANDOFF · ALEXMAR
 
+## Sin avisos de «activar SQL» para 001–027 · 2026-12-11
+
+El propietario ejecutó `VERIFICAR_SQL_INSTALADOS.sql` (consulta de solo lectura; copia en la carpeta del proyecto) y confirmó 001–027 instalados. Se quitaron las pantallas `ActivarFacturacion`, `ActivarRapida`, `ActivarCompras` y el `Activar` de repetidos, los avisos de SQL 005/008/009/012/013/014 y los mensajes «Aplica el SQL 0xx» de las API y acciones: ahora cualquier error de la base se muestra tal cual en vez de disfrazarse de falta de instalación. `facturacion/nueva` y la cuenta del cliente ya no consultan `configuracion_facturacion` solo para comprobar la versión. Se mantienen: comprobaciones de 028/029 (nuevas), `version_accesos === 13` (seguridad) y la herramienta de importación. Prueba eliminada: catálogo «sin SQL 005». `tests/accesos.browser.mjs` ya fallaba en main («Export sesion doesn't exist»), igual que `redisenio`.
+
 ## Un solo botón «Cambiar existencia» en la ficha de producto · 2026-12-11
 
 Pedido del propietario: unir «Mover existencia» y «Ajustar existencia por conteo». `MoverExistencia` muestra un único botón que abre un diálogo con cuatro opciones: Agregar, Retirar, Ajustar por conteo (usa la acción `ajustarStock` de siempre, en la tienda actual) y Pasar a la otra tienda. Se quitó el panel plegable de conteo de la ficha. Sin SQL. Prueba en `tests/facturacion.browser.mjs`.

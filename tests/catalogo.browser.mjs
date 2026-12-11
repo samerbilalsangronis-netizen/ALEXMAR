@@ -197,15 +197,8 @@ try {
       fullPage: true,
     });
   }
-  await p.goto(base + "/inventario?pendiente=1");
-  await expect(
-    p.getByText(
-      "La organización por piezas y vehículos está pendiente de activar.",
-    ),
-  ).toBeVisible();
-  await expect(p.locator(".producto")).toHaveCount(2);
   console.log(
-    "Navegador: barra compacta con menús, chips y Limpiar, grupos categoría/vehículo, Fiesta filtrado, retorno a ficha, 1440/390 px sin desbordamiento y catálogo disponible sin SQL 005. Datos sintéticos/sesión simulada; sin conexiones a Supabase.",
+    "Navegador: barra compacta con menús, chips y Limpiar, grupos categoría/vehículo, Fiesta filtrado, retorno a ficha, 1440/390 px sin desbordamiento. Datos sintéticos/sesión simulada; sin conexiones a Supabase.",
   );
 } finally {
   await browser?.close();

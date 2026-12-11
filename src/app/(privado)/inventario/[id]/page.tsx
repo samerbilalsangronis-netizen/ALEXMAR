@@ -16,10 +16,7 @@ import {
   fecha,
   pagina,
 } from "@/lib/formatos";
-import {
-  guardarProducto,
-  guardarClasificacion,
-} from "@/app/actions";
+import { guardarProducto, guardarClasificacion } from "@/app/actions";
 import { Cabecera, Avisos, Paginacion } from "@/components/comunes";
 export default async function Ficha({
   params,
@@ -55,14 +52,10 @@ export default async function Ficha({
     db.rpc("clasificacion_producto", { p_id: id }),
   ]);
   if (!a) notFound();
-  if (
-    respuestaClasificacion.error &&
-    !["PGRST202", "42883"].includes(respuestaClasificacion.error.code)
-  )
+  if (respuestaClasificacion.error)
     throw new Error(respuestaClasificacion.error.message);
-  const clasificacion = respuestaClasificacion.error
-    ? null
-    : (respuestaClasificacion.data as ClasificacionProducto);
+  const clasificacion =
+    respuestaClasificacion.data as ClasificacionProducto | null;
 
   const campos = [
     ["nombre", "Nombre"],

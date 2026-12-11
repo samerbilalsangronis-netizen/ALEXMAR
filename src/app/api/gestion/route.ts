@@ -35,11 +35,7 @@ export async function POST(req: NextRequest) {
     const funcion = funciones[entrada.accion];
     if (!funcion) throw new Error("Operación inválida.");
     const { data, error } = await db.rpc(funcion, { p: entrada.datos });
-    if (error) {
-      if (["PGRST202", "42883"].includes(error.code))
-        throw new Error("Aplica el SQL 020 para activar estos cambios.");
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     return NextResponse.json(data);
   } catch (e) {
     return NextResponse.json(

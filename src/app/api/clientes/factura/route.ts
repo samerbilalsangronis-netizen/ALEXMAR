@@ -25,13 +25,7 @@ export async function POST(req: NextRequest) {
       throw new Error("La factura supera el tamaño permitido.");
     const p = JSON.parse(texto);
     const { data, error } = await db.rpc("editar_factura_cuenta", { p });
-    if (error) {
-      if (error.code === "PGRST202")
-        throw new Error(
-          "Falta activar la edición de facturas (SQL 023) en el proyecto nuevo.",
-        );
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     return NextResponse.json(data);
   } catch (e) {
     return NextResponse.json(

@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import Decimal from "decimal.js";
 import { sesion } from "@/lib/supabase";
 import { Cabecera, Avisos, Paginacion } from "@/components/comunes";
-import { ActivarCompras } from "@/components/activar-compras";
 import { PrecioVentaCompra } from "@/components/precio-venta-compra";
 import {
   EditarOrdenCompra,
@@ -35,11 +34,7 @@ export default async function ComprobanteCompra({
     p_id: compra,
     p_pagos_pagina: pagina(p.pagos_pagina),
   });
-  if (error) {
-    if (["PGRST202", "42883", "42P01"].includes(error.code))
-      return <ActivarCompras administrador={perfil.rol === "administrador"} />;
-    throw new Error(error.message);
-  }
+  if (error) throw new Error(error.message);
   if (!data || data.proveedor_id !== id) notFound();
   const c = data as Compra;
   return (
@@ -87,24 +82,9 @@ export default async function ComprobanteCompra({
           <strong>{monto(c.saldo)}</strong>
         </article>
       </section>
-      {perfil.rol === "administrador" &&
-        c.estado === "confirmada" &&
-        (c.version ? (
-          <EditarOrdenCompra compra={c} />
-        ) : (
-          <p className="aviso">
-            Para editar órdenes, corregir abonos y anular órdenes con pagos,
-            aplica el{" "}
-            <a
-              href="https://github.com/samerbilalsangronis-netizen/ALEXMAR/blob/main/supabase/migrations/20261123001400_edicion_ordenes_proveedores.sql"
-              target="_blank"
-              rel="noreferrer"
-            >
-              SQL 014 en Supabase
-            </a>{" "}
-            y recarga esta página.
-          </p>
-        ))}
+      {perfil.rol === "administrador" && c.estado === "confirmada" && (
+        <EditarOrdenCompra compra={c} />
+      )}
       {c.estado === "confirmada" &&
         c.lineas.some((l) => l.precio_venta === null) && (
           <section className="panel precios-pendientes">

@@ -30,13 +30,7 @@ export async function POST(req: NextRequest) {
         : "guardar_borrador_factura",
       { p },
     );
-    if (error) {
-      if (error.code === "PGRST202")
-        throw new Error(
-          "Falta activar la actualización de facturación (SQL 011) en el proyecto nuevo.",
-        );
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     return NextResponse.json({ id: data });
   } catch (e) {
     return NextResponse.json(

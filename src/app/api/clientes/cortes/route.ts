@@ -42,13 +42,7 @@ export async function POST(req: NextRequest) {
         p_papelera: p.accion === "papelera",
       });
     } else throw new Error("Acción no válida.");
-    if (resultado.error) {
-      if (resultado.error.code === "PGRST202")
-        throw new Error(
-          "Falta activar la limpieza de cuentas (SQL 025) en Supabase.",
-        );
-      throw new Error(resultado.error.message);
-    }
+    if (resultado.error) throw new Error(resultado.error.message);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json(
