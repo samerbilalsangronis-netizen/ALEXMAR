@@ -1,0 +1,77 @@
+/* Vender desde Ventas: buscador principal de productos */
+.vender-rapido {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  margin-bottom: 8px;
+  border: 2px solid var(--acento);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--acento);
+}
+.vender-rapido input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 10px 0;
+  font-size: 16px;
+}
+.vender-rapido input:focus {
+  outline: none;
+}
+.vender-opciones {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: var(--superficie);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.15);
+  color: var(--tinta);
+}
+.vender-opciones button {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--tinta);
+  box-shadow: none;
+}
+.vender-opciones button:hover {
+  background: var(--elevado);
+}
+.vender-opciones small {
+  display: block;
+  color: var(--gris);
+  font-weight: 400;
+}
+.vender-opciones p {
+  margin: 6px;
+}
+.ventas-historial {
+  margin-bottom: 12px;
+}
+.ventas-historial summary {
+  cursor: pointer;
+  color: var(--gris);
+  font-size: 14px;
+  padding: 4px 2px 8px;
+}
+.ventas-ver {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
