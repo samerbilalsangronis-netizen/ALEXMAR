@@ -8,10 +8,16 @@
 - **Ventas:** control diario de ingresos (contado + abonos = dinero que entró; crédito va a la cuenta del cliente sin ser ingreso). Editor único: carga rápida de 15 filas.
 - **Clientes:** una cuenta general por cliente, historial con pestañas, «Limpiar cuenta» por bloques, PDF/WhatsApp.
 - **Inventario:** filtros en barra compacta; el buscador pide solo la lista (`/api/inventario/productos`); ficha con un botón «Cambiar existencia»; productos repetidos y papelera.
-- **Estilos:** `src/app/globals.css` solo importa `src/app/estilos/NN-*.css` en orden; el orden importa (cada archivo puede ajustar a los anteriores). Estilos nuevos: en el archivo de su pantalla o en uno nuevo al final.
+- **Estilos:** `src/app/globals.css` solo importa `src/app/estilos/NN-*.css` en orden; el orden importa (cada archivo puede ajustar a los anteriores). Estilos nuevos: en el archivo de su pantalla o en uno nuevo al final. `24-estilo-compacto.css` (estilo compacto elegido por el propietario) va último y ajusta tamaños y colores de todos los anteriores.
 - **Pruebas:** `npm test`, `npm run typecheck`, `npm run build`. Navegador: `CHROMIUM=/ruta node tests/X.browser.mjs`. `accesos.browser.mjs` y `redisenio.browser.mjs` ya fallaban en main (simulaciones desactualizadas).
 - **Pendiente con el propietario:** (1) conciliación de abonos del corte del sistema anterior: se le pidió confirmar si los saldos cuadran; (2) él revisa si unir Rendimiento y Reportes (Reportes aún dice que compras/proveedores «no están disponibles», texto viejo); (3) «Importar archivos» quedó al final de Configuración.
 - **Historial:** entregas hasta el 2026-11-26 en [docs/historial](docs/historial/HANDOFF_hasta_2026-11-26.md). Decisiones vigentes en DECISIONES.md.
+
+## Estilo compacto y líneas más visibles · 2026-12-11
+
+Pedido: «mucho espacio que se podría aprovechar» y en el tema claro las líneas y separadores casi no se ven. Se mostraron dos propuestas (capturas antes/después) y el propietario eligió la B (la más compacta). Todo va en un archivo nuevo, `src/app/estilos/24-estilo-compacto.css`, importado al final: no se tocaron los demás archivos (evita choques con otros trabajos). Tema claro: bordes `#aab3bf`, fondo `#e6e9ee`, texto y gris más oscuros; tema oscuro: bordes algo más claros. Botones y campos de 34 px (antes 44–46), paneles y tarjetas con menos relleno y esquinas de 6 px, tablas con encabezado marcado y filas alternas, menú lateral de 184 px, catálogo con tarjetas pequeñas (5 por fila a 1440 px, 2 por fila en teléfono). En teléfono el logo es más pequeño y la franja superior queda en una sola línea.
+
+Verificación: npm test, typecheck, build y `catalogo.browser.mjs` pasan; capturas a 1440/390 de Rendimiento, Inventario, Registrar venta y Reportes sin desbordamiento. `redisenio.browser.mjs` sigue fallando igual que en main (Buscar cliente en /facturacion/nueva).
 
 ## Venta con varios productos y gastos del negocio · 2026-12-11
 
