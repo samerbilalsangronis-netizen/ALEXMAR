@@ -850,7 +850,7 @@ try {
     page.getByRole("heading", { name: /Comparación por tienda/ }),
   ).toBeVisible();
   await page
-    .getByLabel("Buscar producto o cliente en las ventas")
+    .getByLabel("Buscar en lo ya vendido")
     .fill("faro toyota");
   await expect(
     page.getByRole("heading", { name: /Ventas de “faro toyota”/ }),

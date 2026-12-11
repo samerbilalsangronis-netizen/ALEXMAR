@@ -218,8 +218,8 @@ export default async function Ventas({
         <input
           name="q"
           defaultValue={q}
-          aria-label="Buscar producto o cliente en las ventas"
-          placeholder="Buscar producto o cliente… (ej. bombillo H4)"
+          aria-label="Buscar en lo ya vendido"
+          placeholder="Buscar en lo ya vendido… (ej. bombillo H4)"
           autoComplete="off"
         />
         {q && <Link href={enlace({ q: "" })}>Limpiar</Link>}
