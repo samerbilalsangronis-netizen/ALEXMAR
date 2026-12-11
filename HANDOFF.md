@@ -1,5 +1,17 @@
 # HANDOFF · ALEXMAR
 
+## Ficha del cliente ordenada y factura general única · 2026-12-11
+
+Pedido del propietario: la ficha tenía tres historiales (completo, anterior, facturas), filtros, panel de abonos y muchos botones. Pidió: un solo historial con pestañas; quitar «Editar abonos» y poner un lápiz al pasar el mouse junto a cada abono o producto; y que un cliente a crédito tenga UNA sola factura general (no factura 1, 2, 3 del mismo cliente), generada con un botón pequeño de impresora arriba a la derecha que ofrezca WhatsApp y PDF.
+
+Interfaz: cabecera con «Agregar productos», «Registrar abono» y botón impresora (sin «Editar abonos» ni selector «Cuenta completa / Una factura registrada»). Historial en un solo panel con pestañas «Cuenta actual» y «Cuentas anteriores (n)» (antes «Historial anterior»; papelera dentro) y «Filtrar» plegado (fechas, moneda, CSV). Se quitó «Historial de facturas del cliente» y el panel `?vista=abonos` (`panel-abonos-cliente.tsx` eliminado). Lápiz (`.lapiz-fila`, visible al pasar el mouse; en táctil siempre visible tenue): en cada producto abre la edición de su carga; en cada abono abre «Corregir abono» (`lapiz-abono.tsx` → `/api/clientes/abonos/fila`). La hoja y el PDF no muestran números internos V-… (`descripcionHoja`). PDF titulado «FACTURA», archivo `factura-alexmar-<id>.pdf`.
+
+Decisión: las ventas internas por carga se conservan (inventario, edición, Facturación general); solo dejan de mostrarse como facturas separadas en la ficha del cliente. Fusionarlas en la base no fue necesario.
+
+SQL 028 NUEVO después de 025 (y 021): `public.abono_de_fila(cliente, movimiento)` solo lectura (admin); devuelve `estado_abono` del abono original de una fila verde (abono de cuenta, corrección, cobro de factura o histórico). Sin 028 el lápiz de abonos muestra el aviso para aplicarlo; el resto funciona.
+
+Verificación: 71 pruebas (2 nuevas en tests/cuenta-general.test.ts), typecheck, build y `CHROMIUM=/opt/pw-browsers/chromium node tests/facturacion.browser.mjs` correcto (se actualizó su simulación: faltaba `cortes_cliente` desde 025 y las filas de la hoja). Pendiente: el propietario aplica 028.
+
 ## Productos repetidos y papelera · 2026-12-10
 
 Pedido: «siento que tengo productos repetidos… revisa el inventario, busca similitudes y dame la opción de eliminar productos». Se ofreció también unir existencias; el propietario eligió **solo papelera** (sin mover stock entre productos). Sin acceso a los datos reales: se construyó la herramienta, no se revisó su inventario desde desarrollo.

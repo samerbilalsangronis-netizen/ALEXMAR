@@ -4206,3 +4206,103 @@ table.hoja-cuenta tr.fila-abono td {
   flex: none;
   white-space: nowrap;
 }
+
+/* Ficha del cliente ordenada: lápiz al pasar el mouse, pestañas y factura general. */
+.lapiz-fila,
+button.lapiz-fila {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin-left: 8px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--acento);
+  vertical-align: middle;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+tr.fila-editable:hover .lapiz-fila,
+tr.fila-editable:focus-within .lapiz-fila,
+.lapiz-fila:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .lapiz-fila,
+  button.lapiz-fila {
+    opacity: 0.7;
+  }
+}
+.aviso-lapiz {
+  display: block;
+  color: var(--peligro, #b42318);
+  font-weight: 500;
+}
+.cabecera-cliente {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+button.boton-icono,
+.boton-icono {
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
+}
+.pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--borde);
+  margin-bottom: 14px;
+}
+.pestanas a {
+  padding: 10px 16px;
+  border-bottom: 3px solid transparent;
+  font-weight: 600;
+  color: var(--tinta);
+}
+.pestanas a[aria-current="page"] {
+  border-bottom-color: var(--acento);
+  color: var(--acento);
+}
+.pestanas details {
+  margin-left: auto;
+}
+.pestanas details > summary {
+  padding: 10px 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.pestanas details[open] {
+  flex-basis: 100%;
+}
+button.enlace-boton {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--acento);
+  font-weight: 600;
+  text-decoration: underline;
+}
+@media (max-width: 600px) {
+  .cabecera-cliente {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+  .cabecera-cliente .boton:not(.boton-icono) {
+    flex: 1 1 auto;
+    padding-inline: 10px;
+  }
+  .cabecera-cliente .boton-icono {
+    flex: 0 0 44px;
+  }
+}

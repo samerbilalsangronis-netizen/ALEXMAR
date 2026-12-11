@@ -66,7 +66,7 @@ export async function crearPdfCliente(
     logo = await pdf.embedPng(imagen);
   const titulo =
     datos.tipo === "cuenta"
-      ? "ESTADO DE CUENTA"
+      ? "FACTURA"
       : "FACTURA V-" + String(datos.factura.numero).padStart(6, "0");
   const cliente =
     datos.tipo === "cuenta" ? datos.cuenta.cliente! : datos.factura.cliente;
@@ -74,7 +74,7 @@ export async function crearPdfCliente(
   pdf.setAuthor("ALEXMAR");
   pdf.setSubject(
     datos.tipo === "cuenta"
-      ? "Cuenta completa del cliente"
+      ? "Factura general del cliente"
       : "Factura del cliente",
   );
   let page = pdf.addPage([595.28, 841.89]),
@@ -215,7 +215,7 @@ export async function crearPdfCliente(
   y -= 12;
   bloque(
     datos.tipo === "cuenta"
-      ? "Este estado de cuenta reúne los movimientos registrados hasta la fecha de generación."
+      ? "Esta factura reúne todos los productos y abonos registrados hasta la fecha de generación."
       : "Gracias por tu compra.",
     9,
   );

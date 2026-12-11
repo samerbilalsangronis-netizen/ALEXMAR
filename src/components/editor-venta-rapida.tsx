@@ -654,8 +654,9 @@ export function EditorVentaRapida({
           </label>
         )}
         <p className="muted">
-          La venta quedará registrada una sola vez. Su factura seguirá
-          disponible desde Ventas.
+          {cliente
+            ? "Los productos se suman a la factura general del cliente."
+            : "La venta quedará registrada una sola vez. Su factura seguirá disponible desde Ventas."}
         </p>
         <div className="acciones">
           <button disabled={ocupado}>

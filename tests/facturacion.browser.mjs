@@ -59,6 +59,7 @@ for (const path of [
   "api/clientes/factura/route.ts",
   "api/clientes/abonos/corregir/route.ts",
   "api/clientes/abonos/historial/route.ts",
+  "api/clientes/abonos/fila/route.ts",
   "api/clientes/[id]/documento/route.ts",
   "compartir/pdf/[token]/route.ts",
   "api/inventario/pendientes/route.ts",
@@ -163,7 +164,7 @@ if(n==='emitir_factura_rapida'){
  const v={...p,cliente:c,numero:e.ventas.length+1,estado:'confirmada',version:2,total,subtotal:total,descontar_stock:false,pagado:p.abono,saldo:new Decimal(total).minus(p.abono).toFixed(),creado:'2026-11-23T15:00:00Z',emitido:'2026-11-23T15:00:00Z',lineas,pagos:new Decimal(p.abono).gt(0)?[{tipo:'cobro',monto:p.abono,metodo:p.metodo_pago,creado:'2026-11-23T15:00:00Z'}]:[]};e.ventas.push(v);
  for(const l of lineas)if(l.clase_linea==='producto_pendiente')e.pendientes.push({linea_id:l.id,venta_id:v.id,numero:v.numero,cliente:c.nombre,descripcion:l.descripcion,cantidad:l.cantidad,precio:l.precio,importe:l.importe});await guardar();return {data:p.id};}
 if(n==='buscar_ventas'){const filas=e.ventas.map(v=>({...v,cliente:v.cliente.nombre,fecha:v.emitido}));return {data:{version_operacion:20,...pag(filas),resumen:{facturado:filas.reduce((s,v)=>s.plus(v.total),new Decimal(0)).toFixed(),cobrado:filas.reduce((s,v)=>s.plus(v.pagado),new Decimal(0)).toFixed(),pendiente:filas.reduce((s,v)=>s.plus(v.saldo),new Decimal(0)).toFixed(),emitidas:filas.length}}};}
-if(n==='estado_cliente'){const cliente=e.clientes.find(c=>c.id===args.p_id);const vs=e.ventas.filter(v=>v.cliente_id===args.p_id),cargos=vs.reduce((s,v)=>s.plus(v.total),new Decimal(0)),abonos=vs.reduce((s,v)=>s.plus(v.pagado),new Decimal(0));const filas=vs.flatMap(v=>[{id:v.id,fecha:v.emitido,descripcion:'Factura V-'+v.numero+' · '+v.lineas.map(l=>l.descripcion).join(', '),tipo:'CARGO',importe:v.total,saldo:v.saldo},...v.pagos.map((p,i)=>({id:v.id+'-pago-'+i,fecha:p.creado,descripcion:'Abono '+p.metodo,tipo:'ABONO',importe:p.monto,saldo:v.saldo}))]);return {data:{...pag(filas),cliente,anterior:'0',final:cargos.minus(abonos).toFixed(),cargos:cargos.toFixed(),abonos:abonos.toFixed(),moneda:'USD'}};}
+if(n==='estado_cliente'){const cliente=e.clientes.find(c=>c.id===args.p_id);const vs=e.ventas.filter(v=>v.cliente_id===args.p_id),cargos=vs.reduce((s,v)=>s.plus(v.total),new Decimal(0)),abonos=vs.reduce((s,v)=>s.plus(v.pagado),new Decimal(0));const filas=vs.flatMap(v=>[{id:v.id,fecha:v.emitido,descripcion:'Factura V-'+v.numero+' · '+v.lineas.map(l=>l.descripcion).join(', '),tipo:'CARGO',importe:v.total,saldo:v.saldo},...v.pagos.map((p,i)=>({id:p.id||p.abono||v.id+'-pago-'+i,fecha:p.creado,descripcion:'Abono '+p.metodo,tipo:'ABONO',importe:p.monto,saldo:v.saldo}))]);return {data:{...pag(filas),cliente,anterior:'0',final:cargos.minus(abonos).toFixed(),cargos:cargos.toFixed(),abonos:abonos.toFixed(),moneda:'USD'}};}
 if(n==='guardar_cliente'){const i=e.clientes.findIndex(c=>c.id===args.p.id);if(i<0)e.clientes.push(args.p);else e.clientes[i]=args.p;await guardar();return {data:args.p.id};}
 if(n==='lineas_cuenta_cliente')return {data:e.ventas.filter(v=>args.p_movimientos.includes(v.id)&&v.cliente_id===args.p_cliente).map(v=>({movimiento_id:v.id,venta_id:v.id,numero:v.numero,version:v.version,estado:v.estado,total:v.total,editable:v.estado==='confirmada'&&v.condicion==='credito',lineas:v.lineas.map(l=>({...l,seccion:l.seccion||null,fija:false}))}))};
 if(n==='editar_factura_cuenta'){const p=args.p,v=e.ventas.find(v=>v.id===p.id);if(v.version!==p.version)return {error:{message:'La factura cambió mientras editabas. Recarga y vuelve a intentarlo.'}};
@@ -172,8 +173,10 @@ if(n==='editar_factura_cuenta'){const p=args.p,v=e.ventas.find(v=>v.id===p.id);i
 if(n==='listar_productos_sin_cargar')return {data:pag(e.pendientes)};
 if(n==='vincular_producto_pendiente'){const q=e.pendientes.find(q=>q.linea_id===args.p_linea);if(q){const v=e.ventas.find(v=>v.id===q.venta_id);v.lineas.find(l=>l.id===q.linea_id).variante_id=args.p_variante;e.pendientes=e.pendientes.filter(q=>q.linea_id!==args.p_linea);}await guardar();return {data:null};}
 if(n==='crear_producto_venta'){const a={id:args.p.id,variante_id:args.p.id,nombre:args.p.nombre,precio:args.p.precio,disponible:'0'};if(!e.productos.some(a=>a.id===args.p.id))e.productos.push(a);await guardar();return {data:a};}
-if(n==='abonar_cuenta_cliente'){if(e.abonos.some(a=>a.id===args.p.id))return {data:args.p.id};const v=e.ventas.find(v=>v.cliente_id===args.p.cliente_id);v.pagado=new Decimal(v.pagado).plus(args.p.monto).toFixed();v.saldo=new Decimal(v.total).minus(v.pagado).toFixed();v.pagos.push({tipo:'cobro',monto:args.p.monto,metodo:args.p.metodo,creado:'2026-11-23T16:00:00Z'});e.abonos.push({...args.p,original:args.p.monto,actual:args.p.monto,correcciones:0});await guardar();return {data:args.p.id};}
+if(n==='abonar_cuenta_cliente'){if(e.abonos.some(a=>a.id===args.p.id))return {data:args.p.id};const v=e.ventas.find(v=>v.cliente_id===args.p.cliente_id);v.pagado=new Decimal(v.pagado).plus(args.p.monto).toFixed();v.saldo=new Decimal(v.total).minus(v.pagado).toFixed();v.pagos.push({tipo:'cobro',monto:args.p.monto,metodo:args.p.metodo,creado:'2026-11-23T16:00:00Z',abono:args.p.id});e.abonos.push({...args.p,original:args.p.monto,actual:args.p.monto,correcciones:0});await guardar();return {data:args.p.id};}
 if(n==='listar_abonos_cliente')return {data:pag(e.abonos.filter(a=>a.cliente_id===args.p_id).map(a=>({...a,tipo:'cuenta',moneda:'USD',editable:true,impedimento:'',creado:'2026-11-23T16:00:00Z',autor:'Admin de prueba',referencia:a.referencia||'',revision:'rev-'+a.correcciones+'-'+a.actual})))};
+if(n==='cortes_cliente')return {data:[]};
+if(n==='abono_de_fila'){const v=e.ventas.flatMap(v=>v.pagos).find(p=>(p.id||p.abono)===args.p_movimiento);const a=v&&e.abonos.find(a=>a.id===v.abono&&a.cliente_id===args.p_cliente);return {data:a?{...a,tipo:'cuenta',moneda:'USD',editable:true,impedimento:'',creado:'2026-11-23T16:00:00Z',autor:'Admin de prueba',referencia:a.referencia||'',revision:'rev-'+a.correcciones+'-'+a.actual}:null};}
 if(n==='historial_correcciones_abono')return {data:pag((e.correccionesAbonos||[]).filter(c=>c.origen_id===args.p_id))};
 if(n==='corregir_abono_cliente'){
  const p=args.p,a=e.abonos.find(a=>a.id===p.id);if(e.correccionesAbonos?.some(c=>c.id===p.clave))return {data:p.clave};
@@ -182,7 +185,7 @@ if(n==='corregir_abono_cliente'){
  if(nuevo.gt(total))return {error:{message:'El abono corregido supera la deuda disponible.'}};
  const anterior=a.actual;e.correccionesAbonos??=[];e.correccionesAbonos.push({id:p.clave,origen_id:a.id,anterior,nuevo:p.monto,metodo_anterior:a.metodo,metodo:p.metodo,referencia_anterior:a.referencia||'',referencia:p.referencia,motivo:p.motivo,autor:'Admin de prueba',creado:'2026-11-26T15:00:00Z'});
  v.pagado=new Decimal(v.pagado).minus(anterior).plus(p.monto).toFixed();v.saldo=total.minus(v.pagado).toFixed();a.actual=p.monto;a.metodo=p.metodo;a.referencia=p.referencia;a.correcciones++;
- v.pagos.push({tipo:'reversion',monto:new Decimal(anterior).negated().toFixed(),metodo:'Zelle',creado:'2026-11-26T15:00:00Z'},{tipo:'cobro',monto:p.monto,metodo:p.metodo,creado:'2026-11-26T15:00:00Z'});await guardar();return {data:p.clave};}
+ v.pagos.push({tipo:'reversion',monto:new Decimal(anterior).negated().toFixed(),metodo:'Zelle',creado:'2026-11-26T15:00:00Z'},{tipo:'cobro',monto:p.monto,metodo:p.metodo,creado:'2026-11-26T15:00:00Z',abono:a.id,id:p.clave});await guardar();return {data:p.clave};}
 throw new Error('RPC no simulada '+n);}
 const db={rpc,auth:{getUser:async()=>({data:{user:{id:'44444444-4444-4444-8444-444444444444'}}})}};
 export function conexionPublicaPdf(){return db;}export async function conexion(){return db;}export async function sesion(){return {db,perfil:await perfil()};}export async function consultar(n,p={}){const r=await rpc(n,p);if(r.error)throw new Error(r.error.message);return r.data;}
@@ -411,7 +414,9 @@ try {
       page.locator("tr.fila-seccion", { hasText: "Cargo 1722" }),
     ).toBeVisible();
     await expect(
-      page.locator("tr.fila-linea", { hasText: "Pieza para crédito" }),
+      page.locator("table.hoja-cuenta tr.fila-editable", {
+        hasText: "Pieza para crédito",
+      }),
     ).toContainText("3");
     await expect(
       page.getByRole("link", { name: "Agregar productos", exact: true }),
@@ -420,14 +425,20 @@ try {
       .locator("tr.fila-seccion")
       .screenshot({ path: "/tmp/alexmar-lineas-seccion.png" });
     await page
-      .locator("section.panel", { hasText: "Historial completo" })
+      .locator("#historial")
       .screenshot({ path: "/tmp/alexmar-lineas-factura.png" });
     // Editar directamente: corregir cantidad y volver al valor original.
     for (const [cantidad, total] of [
       ["2", "140"],
       ["3", "210"],
     ]) {
-      await page.getByRole("link", { name: "Editar", exact: true }).click();
+      const filaProducto = page.locator("table.hoja-cuenta tr.fila-editable", {
+        hasText: "Pieza para crédito",
+      });
+      await filaProducto.hover();
+      await filaProducto
+        .getByRole("link", { name: "Editar Pieza para crédito", exact: true })
+        .click();
       await page.waitForURL(/editar=/);
       await expect(
         page.getByRole("heading", { name: /Editar factura V-/ }),
@@ -446,17 +457,20 @@ try {
     }
   }
   await expect(
-    page.getByRole("heading", { name: "Historial completo", exact: true }),
-  ).toBeVisible();
+    page.getByRole("link", { name: "Cuenta actual", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  // Sin botón "Editar abonos" ni números de factura por carga.
+  await expect(
+    page.getByRole("link", { name: "Editar abonos", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator("#historial")).not.toContainText(/V-0*\d/);
   e = JSON.parse(await readFile(stateFile, "utf8"));
   expect(e.clientes).toHaveLength(2);
   expect(e.ventas[1].condicion).toBe("credito");
   expect(e.ventas[1].total).toBe("210");
   expect(e.ventas[1].pagado).toBe("0");
   await expect(page.getByLabel("Desde", { exact: true })).not.toBeVisible();
-  await page
-    .getByRole("button", { name: "Mostrar filtros del historial", exact: true })
-    .click();
+  await page.locator("#historial summary", { hasText: "Filtrar" }).click();
   await expect(page.getByLabel("Desde", { exact: true })).toBeVisible();
   await page
     .getByRole("link", { name: "Registrar abono", exact: true })
@@ -475,9 +489,18 @@ try {
     )
     .toBe("160");
   const cuentaActual = e.ventas[1].cliente_id;
-  await page.getByRole("link", { name: "Editar abonos", exact: true }).click();
-  const panelAbonos = page.locator("#abonos-del-cliente");
-  await panelAbonos
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 950 });
+    await page.locator("tr.fila-abono").last().hover();
+    await page.screenshot({
+      path: "/tmp/alexmar-ficha-" + width + ".png",
+      fullPage: true,
+    });
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const filaAbono = page.locator("tr.fila-abono").last();
+  await filaAbono.hover();
+  await filaAbono
     .getByRole("button", { name: "Editar abono", exact: true })
     .click();
   const editarAbono = page.getByRole("dialog", {
@@ -524,7 +547,10 @@ try {
   );
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 950 });
-    await panelAbonos
+    await page.locator("tr.fila-abono").last().hover();
+    await page
+      .locator("tr.fila-abono")
+      .last()
       .getByRole("button", { name: "Editar abono", exact: true })
       .click();
     if ((await editarAbono.locator("details").getAttribute("open")) === null)
@@ -550,13 +576,6 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(base + "/clientes/" + cuentaActual);
 
-  await page
-    .getByRole("button", { name: "Generar factura", exact: true })
-    .click();
-  const pdfDialogo = page.getByRole("dialog", {
-    name: "Generar PDF del cliente",
-    exact: true,
-  });
   await page.evaluate(() => {
     Object.defineProperty(navigator, "canShare", {
       configurable: true,
@@ -573,12 +592,17 @@ try {
       },
     });
   });
-  await pdfDialogo
-    .getByRole("button", { name: "Generar PDF", exact: true })
+  await page
+    .getByRole("button", { name: "Generar factura", exact: true })
     .click();
+  const pdfDialogo = page.getByRole("dialog", {
+    name: "Factura del cliente",
+    exact: true,
+  });
   const ver = pdfDialogo.getByRole("link", { name: "Ver PDF", exact: true });
   await expect(ver).toBeVisible();
   const pdfRuta = await ver.getAttribute("href");
+  await page.screenshot({ path: "/tmp/alexmar-factura-dialogo.png" });
   expect(pdfRuta).toMatch(/^\/compartir\/pdf\/[a-f0-9]{64}$/);
   const pdfReal = await page.request.get(base + pdfRuta);
   expect(pdfReal.headers()["content-type"]).toBe("application/pdf");
@@ -595,7 +619,7 @@ try {
     ),
   ).toContain(pdfRuta);
   await pdfDialogo
-    .getByRole("button", { name: "Compartir archivo PDF", exact: true })
+    .getByRole("button", { name: "Compartir archivo", exact: true })
     .click();
   expect(await page.evaluate(() => window.archivoCompartido.tipo)).toBe(
     "application/pdf",
@@ -603,14 +627,13 @@ try {
   await pdfDialogo
     .getByRole("button", { name: "Desactivar enlace", exact: true })
     .click();
-  await expect(ver).toHaveCount(0);
+  await expect(pdfDialogo).not.toBeVisible();
   expect((await page.request.get(base + pdfRuta)).status()).toBe(404);
   const ajena = await page.request.post(
     base + "/api/clientes/" + cuentaActual + "/documento",
     { headers: { origin: base }, data: { factura: cash } },
   );
   expect(ajena.status()).toBe(404);
-  await pdfDialogo.getByRole("button", { name: "Cerrar", exact: true }).click();
   await page.goto(base + "/clientes/" + clienteId);
   await page.getByRole("button", { name: "Editar datos", exact: true }).click();
   await page
@@ -626,7 +649,7 @@ try {
   ).toHaveCount(0);
   await expect(
     page.getByText("Historial de facturas del cliente", { exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await page.goto(base + "/clientes");
   const buscar = page.getByLabel("Buscar cliente", { exact: true });
   await buscar.pressSequentially("editado", { delay: 35 });
