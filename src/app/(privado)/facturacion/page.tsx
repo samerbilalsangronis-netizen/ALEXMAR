@@ -112,19 +112,6 @@ export default async function Ventas({
       q,
     },
   });
-  if (error && ["PGRST202", "42883"].includes(error.code))
-    return (
-      <>
-        <Cabecera titulo="Ventas" subtitulo="Control de ingresos por día." />
-        <section className="aviso">
-          <h2>Falta instalar el SQL de tiendas y ventas</h2>
-          <p>
-            Aplica una vez el SQL 029 en Supabase (después del 028) para ver el
-            control de ventas.
-          </p>
-        </section>
-      </>
-    );
   if (error) throw new Error(error.message);
   const d = data as Control;
   const r = d.resumen;

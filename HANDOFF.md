@@ -1,8 +1,8 @@
 # HANDOFF · ALEXMAR
 
-## Sin avisos de «activar SQL» para 001–027 · 2026-12-11
+## Sin avisos de «activar SQL» (001–029) · 2026-12-11
 
-El propietario ejecutó `VERIFICAR_SQL_INSTALADOS.sql` (consulta de solo lectura; copia en la carpeta del proyecto) y confirmó 001–027 instalados. Se quitaron las pantallas `ActivarFacturacion`, `ActivarRapida`, `ActivarCompras` y el `Activar` de repetidos, los avisos de SQL 005/008/009/012/013/014 y los mensajes «Aplica el SQL 0xx» de las API y acciones: ahora cualquier error de la base se muestra tal cual en vez de disfrazarse de falta de instalación. `facturacion/nueva` y la cuenta del cliente ya no consultan `configuracion_facturacion` solo para comprobar la versión. Se mantienen: comprobaciones de 028/029 (nuevas), `version_accesos === 13` (seguridad) y la herramienta de importación. Prueba eliminada: catálogo «sin SQL 005». `tests/accesos.browser.mjs` ya fallaba en main («Export sesion doesn't exist»), igual que `redisenio`.
+El propietario ejecutó `VERIFICAR_SQL_INSTALADOS.sql` (consulta de solo lectura; copia en la carpeta del proyecto) y confirmó 001–027 instalados. Se quitaron las pantallas `ActivarFacturacion`, `ActivarRapida`, `ActivarCompras` y el `Activar` de repetidos, los avisos de SQL 005/008/009/012/013/014 y los mensajes «Aplica el SQL 0xx» de las API y acciones: ahora cualquier error de la base se muestra tal cual en vez de disfrazarse de falta de instalación. `facturacion/nueva` y la cuenta del cliente ya no consultan `configuracion_facturacion` solo para comprobar la versión. Tras unir PR 8 (Samer aplicó 028+029) también se quitaron los avisos de 028 (abonos desde la hoja) y 029 (Ventas). Se mantienen: `version_accesos === 13` (seguridad) y la herramienta de importación. Prueba eliminada: catálogo «sin SQL 005». `tests/accesos.browser.mjs` ya fallaba en main («Export sesion doesn't exist»), igual que `redisenio`.
 
 ## Un solo botón «Cambiar existencia» en la ficha de producto · 2026-12-11
 
