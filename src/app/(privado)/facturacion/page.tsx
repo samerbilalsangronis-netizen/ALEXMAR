@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { sesion } from "@/lib/supabase";
 import { Cabecera } from "@/components/comunes";
 import { FormularioVivo } from "@/components/formulario-vivo";
+import { RegistrarGasto, QuitarGasto } from "@/components/gastos-negocio";
 import { cantidad, monto } from "@/lib/formatos";
 import {
   COOKIE_TIENDA,
@@ -29,6 +30,7 @@ type Control = {
     entro: string;
     credito: string;
     proveedores: string;
+    gastos: string;
     queda: string;
     ventas_contado: number;
     clientes_credito: number;
@@ -65,6 +67,15 @@ type Control = {
     cliente_id: string | null;
     cliente: string | null;
     debe: string;
+  }[];
+  gastos: {
+    id: string;
+    fecha: string;
+    tienda: string;
+    monto: string;
+    metodo: string;
+    concepto: string;
+    usuario: string;
   }[];
   proveedores: {
     fecha: string;
@@ -281,9 +292,11 @@ export default async function Ventas({
               </span>
             </article>
             <article>
-              <small>PAGADO A PROVEEDORES</small>
-              <strong>{monto(r.proveedores)}</strong>
-              <span>salida de dinero</span>
+              <small>SALIÓ DINERO</small>
+              <strong>{monto(Number(r.proveedores) + Number(r.gastos))}</strong>
+              <span>
+                Gastos {monto(r.gastos)} · proveedores {monto(r.proveedores)}
+              </span>
             </article>
           </section>
 
@@ -397,6 +410,34 @@ export default async function Ventas({
             ))}
           </section>
 
+          <section className="panel ventas-lista">
+            <h2>
+              Gastos del negocio <em>{monto(r.gastos)}</em>
+            </h2>
+            {d.gastos.length === 0 && (
+              <p className="muted">No se anotaron gastos {queHoy}.</p>
+            )}
+            {d.gastos.map((x) => (
+              <div className="ventas-fila" key={x.id}>
+                <div>
+                  <strong>{x.concepto}</strong>
+                  <small>
+                    {cuando(x.fecha, vista)} · {x.metodo}
+                    {x.usuario ? " · " + x.usuario : ""}
+                    {etiquetaTienda(x.tienda)}
+                  </small>
+                </div>
+                <div className="ventas-monto">
+                  − {monto(x.monto)}
+                  {perfil.rol === "administrador" && (
+                    <QuitarGasto id={x.id} concepto={x.concepto} />
+                  )}
+                </div>
+              </div>
+            ))}
+            <RegistrarGasto tienda={nombreTienda(actual)} />
+          </section>
+
           {d.proveedores.length > 0 && (
             <section className="panel ventas-lista">
               <h2>
@@ -436,6 +477,12 @@ export default async function Ventas({
                 </div>
               </div>
             ))}
+            {(Number(r.proveedores) > 0 || Number(r.gastos) > 0) && (
+              <p className="muted">
+                Ya se restaron gastos ({monto(r.gastos)}) y pagos a proveedores
+                ({monto(r.proveedores)}).
+              </p>
+            )}
             <div className="ventas-fila ventas-total">
               <div>Queda en caja</div>
               <div className="ventas-monto">{monto(r.queda)}</div>

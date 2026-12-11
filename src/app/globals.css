@@ -4593,3 +4593,107 @@ a.ventas-fila:hover {
   align-items: center;
   gap: 0.35rem;
 }
+
+/* Venta rápida en el móvil: cada producto como tarjeta, sin moverse de lado */
+@media (max-width: 760px) {
+  .tabla-rapida {
+    overflow: visible;
+    max-height: none;
+    margin-block: 10px;
+  }
+  .tabla-rapida table,
+  .tabla-rapida tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .tabla-rapida thead,
+  .rapida-mas,
+  .tabla-rapida tr[data-sobrante] {
+    display: none;
+  }
+  .tabla-rapida tbody tr[data-fila] {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    grid-template-areas:
+      "prod prod prod"
+      "cant precio quitar"
+      "total total total";
+    gap: 6px 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--borde);
+  }
+  .tabla-rapida tbody tr[data-fila] > td {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .tabla-rapida tbody tr[data-fila] > td:nth-child(1) {
+    display: none;
+  }
+  .tabla-rapida tbody tr[data-fila] > td:nth-child(2) {
+    grid-area: cant;
+  }
+  .tabla-rapida tbody tr[data-fila] > td:nth-child(3) {
+    grid-area: prod;
+    min-width: 0;
+  }
+  .tabla-rapida tbody tr[data-fila] > td:nth-child(4) {
+    grid-area: precio;
+  }
+  .tabla-rapida tbody tr[data-fila] > td:nth-child(5) {
+    grid-area: total;
+    text-align: right;
+    font-weight: 600;
+  }
+  .tabla-rapida tbody tr[data-fila] > td:nth-child(6) {
+    grid-area: quitar;
+    align-self: end;
+  }
+  .tabla-rapida tbody tr[data-fila] > td:nth-child(2)::before,
+  .tabla-rapida tbody tr[data-fila] > td:nth-child(4)::before {
+    display: block;
+    font-size: 12px;
+    color: var(--gris);
+    margin-bottom: 2px;
+  }
+  .tabla-rapida tbody tr[data-fila] > td:nth-child(2)::before {
+    content: "Cantidad";
+  }
+  .tabla-rapida tbody tr[data-fila] > td:nth-child(4)::before {
+    content: "Precio USD";
+  }
+  .tabla-rapida input[data-col="0"],
+  .tabla-rapida input[data-col="2"] {
+    width: 100%;
+  }
+  .rapida-producto {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 760px) { .tabla-rapida tr.fila-separador { display: block; } }
+@media (max-width: 760px) { .tabla-rapida tbody tr[data-fila][data-sobrante] { display: none; } }
+@media (max-width: 760px) { .rapida-ayuda { display: none; } }
+.ventas-lista > button.secundario {
+  margin-top: 8px;
+}
+.ventas-quitar {
+  margin-left: 6px;
+  vertical-align: middle;
+  opacity: 0.6;
+}
+.ventas-quitar:hover {
+  opacity: 1;
+}
+.ventas-quitar-confirmar {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 6px;
+  align-items: center;
+}
+.ventas-quitar-confirmar button {
+  padding: 4px 10px;
+  min-height: 0;
+  font-size: 13px;
+}

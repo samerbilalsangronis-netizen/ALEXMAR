@@ -274,7 +274,6 @@ export function EditorVentaRapida({
     [abono, setAbono] = useState("0"),
     [error, setError] = useState(""),
     [ocupado, setOcupado] = useState(false),
-    [revision, setRevision] = useState(false),
     [conFactura, setConFactura] = useState(false);
   const tabla = useRef<HTMLDivElement>(null),
     enviando = useRef(false),
@@ -311,9 +310,12 @@ export function EditorVentaRapida({
       }, new Decimal(0))
       .toFixed();
   } catch {}
+  // En el móvil solo se ve una fila vacía: al llenarla aparece la siguiente.
+  const primeraVacia = filas.findIndex(
+    (f) => f.tipo !== "separador" && !f.descripcion.trim(),
+  );
   function actualizar(i: number, c: Partial<FilaRapida>) {
     setFilas((fs) => fs.map((f, n) => (n === i ? { ...f, ...c } : f)));
-    setRevision(false);
     setError("");
   }
   function navegar(e: React.KeyboardEvent<HTMLElement>) {
@@ -365,11 +367,7 @@ export function EditorVentaRapida({
         new Decimal(pago).gt(suma)
       )
         throw new Error("Revisa el abono: no puede superar el total.");
-      // En la cuenta del cliente se guarda directo; los errores se corrigen con Editar.
-      if (!cliente && !revision) {
-        setRevision(true);
-        return;
-      }
+      // Se guarda directo, igual en la hoja del cliente que en Ventas.
       enviando.current = true;
       setOcupado(true);
       const fd = new FormData(f);
@@ -411,7 +409,6 @@ export function EditorVentaRapida({
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo emitir.");
-      setRevision(false);
     } finally {
       enviando.current = false;
       setOcupado(false);
@@ -432,7 +429,7 @@ export function EditorVentaRapida({
             <p>Cargo a su cuenta a crédito.</p>
           </section>
         ) : (
-          <details className="panel" open>
+          <details className="panel">
             <summary>
               Datos para el comprobante · No crea una cuenta de cliente
             </summary>
@@ -458,7 +455,7 @@ export function EditorVentaRapida({
         )}
         <section className="panel">
           <h2>Productos y servicios</h2>
-          <p className="muted">
+          <p className="muted rapida-ayuda">
             Completa las filas que necesites. ↑ ↓ cambian de fila; ← → cambian
             de campo al inicio o final del texto. Enter avanza. Alt + ↑ ↓
             recorre las sugerencias y Enter selecciona; Escape las cierra.
@@ -487,7 +484,6 @@ export function EditorVentaRapida({
                         actualizar={(c) => actualizar(i, c)}
                         quitar={() => {
                           setFilas((fs) => fs.filter((_, n) => n !== i));
-                          setRevision(false);
                         }}
                       />
                     );
@@ -495,7 +491,15 @@ export function EditorVentaRapida({
                     ? importeVisible(f)
                     : null;
                   return (
-                    <tr key={f.clave} data-fila={i}>
+                    <tr
+                      key={f.clave}
+                      data-fila={i}
+                      data-sobrante={
+                        !f.descripcion.trim() && i !== primeraVacia
+                          ? ""
+                          : undefined
+                      }
+                    >
                       <td>{i + 1}</td>
                       <td>
                         <input
@@ -562,7 +566,7 @@ export function EditorVentaRapida({
           </div>
           <button
             type="button"
-            className="secundario"
+            className="secundario rapida-mas"
             disabled={filas.length >= 200}
             onClick={() =>
               setFilas((fs) => [
@@ -592,7 +596,6 @@ export function EditorVentaRapida({
               value={metodo}
               onChange={(e) => {
                 setMetodo(e.target.value);
-                setRevision(false);
               }}
             >
               {METODOS_PAGO.map((m) => (
@@ -609,7 +612,6 @@ export function EditorVentaRapida({
                 value={abono}
                 onChange={(e) => {
                   setAbono(e.target.value);
-                  setRevision(false);
                 }}
               />
             </label>
@@ -624,25 +626,6 @@ export function EditorVentaRapida({
             </small>
           </div>
         </section>
-        {revision && (
-          <section className="panel exito" role="status">
-            <strong>
-              Revisión: {monto(total)} · {cliente ? cliente.nombre : "Contado"}
-            </strong>
-            <p>
-              Se guardarán las filas completas. Los productos escritos sin
-              vínculo quedarán en Productos sin cargar; los servicios no se
-              añaden al inventario.
-            </p>
-            <button
-              type="button"
-              className="secundario"
-              onClick={() => setRevision(false)}
-            >
-              Volver a editar
-            </button>
-          </section>
-        )}
         {!cliente && (
           <label className="checkbox">
             <input
@@ -664,11 +647,9 @@ export function EditorVentaRapida({
               ? "Guardando…"
               : cliente
                 ? "Agregar a la cuenta"
-                : revision
-                  ? conFactura
-                    ? "Registrar venta y ver factura"
-                    : "Confirmar venta"
-                  : "Revisar venta"}
+                : conFactura
+                  ? "Registrar venta y ver factura"
+                  : `Registrar venta${usadas > 1 ? ` (${usadas} productos)` : ""}`}
           </button>
         </div>
       </fieldset>

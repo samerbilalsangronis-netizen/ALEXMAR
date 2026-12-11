@@ -186,14 +186,16 @@ if(n==='corregir_abono_cliente'){
  const anterior=a.actual;e.correccionesAbonos??=[];e.correccionesAbonos.push({id:p.clave,origen_id:a.id,anterior,nuevo:p.monto,metodo_anterior:a.metodo,metodo:p.metodo,referencia_anterior:a.referencia||'',referencia:p.referencia,motivo:p.motivo,autor:'Admin de prueba',creado:'2026-11-26T15:00:00Z'});
  v.pagado=new Decimal(v.pagado).minus(anterior).plus(p.monto).toFixed();v.saldo=total.minus(v.pagado).toFixed();a.actual=p.monto;a.metodo=p.metodo;a.referencia=p.referencia;a.correcciones++;
  v.pagos.push({tipo:'reversion',monto:new Decimal(anterior).negated().toFixed(),metodo:'Zelle',creado:'2026-11-26T15:00:00Z'},{tipo:'cobro',monto:p.monto,metodo:p.metodo,creado:'2026-11-26T15:00:00Z',abono:a.id,id:p.clave});await guardar();return {data:p.clave};}
+if(n==='registrar_gasto'){e.gastos??=[];if(!e.gastos.some(g=>g.id===args.p.id))e.gastos.push({...args.p,fecha:new Date().toISOString(),tienda:'tovar',usuario:'Admin de prueba'});await guardar();return {data:args.p.id};}
+if(n==='quitar_gasto'){e.gastos.find(g=>g.id===args.p_id).anulado=true;await guardar();return {data:null};}
 if(n==='control_ventas'){const D=x=>new Decimal(x||0),vs=e.ventas.filter(v=>v.estado==='confirmada'),cont=vs.filter(v=>v.condicion==='contado'),cred=vs.filter(v=>v.condicion==='credito');
  const pc=cont.reduce((s,v)=>s.plus(v.pagado),D(0)),ab=e.abonos.map(a=>({fecha:'2026-11-23T16:00:00Z',tienda:'tovar',monto:a.actual,metodo:a.metodo,cliente_id:a.cliente_id,cliente:e.clientes.find(c=>c.id===a.cliente_id)?.nombre,debe:'0'})),at=ab.reduce((s,a)=>s.plus(a.monto),D(0)),ct=cred.reduce((s,v)=>s.plus(v.total),D(0)),q=(args.p.q||'').toLowerCase();
- return {data:{resumen:{contado:pc.toFixed(),abonos:at.toFixed(),entro:pc.plus(at).toFixed(),credito:ct.toFixed(),proveedores:'0',queda:pc.plus(at).toFixed(),ventas_contado:cont.length,clientes_credito:new Set(cred.map(v=>v.cliente_id)).size,clientes_abono:ab.length,por_cobrar:cred.reduce((s,v)=>s.plus(v.saldo),D(0)).toFixed()},
+ return {data:{resumen:{contado:pc.toFixed(),abonos:at.toFixed(),entro:pc.plus(at).toFixed(),credito:ct.toFixed(),proveedores:'0',gastos:(e.gastos||[]).filter(g=>!g.anulado).reduce((s,g)=>s.plus(g.monto),D(0)).toFixed(),queda:pc.plus(at).minus((e.gastos||[]).filter(g=>!g.anulado).reduce((s,g)=>s.plus(g.monto),D(0))).toFixed(),ventas_contado:cont.length,clientes_credito:new Set(cred.map(v=>v.cliente_id)).size,clientes_abono:ab.length,por_cobrar:cred.reduce((s,v)=>s.plus(v.saldo),D(0)).toFixed()},
  por_tienda:[{tienda:'tovar',entro:pc.plus(at).toFixed(),credito:ct.toFixed()},{tienda:'pueblo_llano',entro:'0',credito:'0'}],
  metodos:[...new Set(cont.map(v=>v.metodo_pago))].map(m=>({metodo:m,entro:cont.filter(v=>v.metodo_pago===m).reduce((s,v)=>s.plus(v.pagado),D(0)).toFixed(),salio:'0'})),
  contado:cont.map(v=>({id:v.id,fecha:v.emitido,tienda:'tovar',total:v.total,metodo:v.metodo_pago,productos:v.lineas.map(l=>l.descripcion+(l.cantidad!=='1'?' ×'+l.cantidad:'')).join(' · '),cliente:v.cliente?.nombre})),
  credito:cred.map(v=>({id:v.id,fecha:v.emitido,tienda:'tovar',total:v.total,pagado:v.abono||'0',productos:v.lineas.map(l=>l.descripcion).join(' · '),cliente_id:v.cliente_id,cliente:v.cliente.nombre,debe:v.saldo})),
- abonos:ab,proveedores:[],busqueda:q?vs.flatMap(v=>v.lineas.filter(l=>(l.descripcion+' '+v.cliente.nombre).toLowerCase().includes(q)).map(l=>({venta_id:v.id,fecha:v.emitido,tienda:'tovar',condicion:v.condicion,cliente:v.cliente.nombre,descripcion:l.descripcion,cantidad:l.cantidad,precio:l.precio,importe:l.importe}))):null}};}
+ abonos:ab,proveedores:[],gastos:(e.gastos||[]).filter(g=>!g.anulado),busqueda:q?vs.flatMap(v=>v.lineas.filter(l=>(l.descripcion+' '+v.cliente.nombre).toLowerCase().includes(q)).map(l=>({venta_id:v.id,fecha:v.emitido,tienda:'tovar',condicion:v.condicion,cliente:v.cliente.nombre,descripcion:l.descripcion,cantidad:l.cantidad,precio:l.precio,importe:l.importe}))):null}};}
 throw new Error('RPC no simulada '+n);}
 const db={rpc,auth:{getUser:async()=>({data:{user:{id:'44444444-4444-4444-8444-444444444444'}}})}};
 export function conexionPublicaPdf(){return db;}export async function conexion(){return db;}export async function sesion(){return {db,perfil:await perfil()};}export async function consultar(n,p={}){const r=await rpc(n,p);if(r.error)throw new Error(r.error.message);return r.data;}
@@ -260,6 +262,7 @@ try {
     }),
   ).toHaveCount(0);
   await expect(page.locator("tr[data-fila]")).toHaveCount(15);
+  await page.getByText("Datos para el comprobante", { exact: false }).click();
   await page
     .getByLabel("Nombre (opcional)", { exact: true })
     .fill("Comprador de mostrador");
@@ -317,9 +320,7 @@ try {
     .selectOption("Binance");
   await expect(page.locator(".rapida-total")).toContainText("453");
   await page.getByLabel("Generar factura al registrar la venta").check();
-  await page
-    .getByRole("button", { name: "Revisar venta", exact: true })
-    .click();
+  // Sin paso de revisión: se registra de una vez, como en la hoja del cliente.
   expect(JSON.parse(await readFile(stateFile, "utf8")).ventas).toHaveLength(0);
   await page
     .getByRole("button", { name: "Registrar venta y ver factura", exact: true })
@@ -728,10 +729,7 @@ try {
     }),
   ).toHaveValue("Faro Toyota de muestra");
   await page
-    .getByRole("button", { name: "Revisar venta", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Confirmar venta", exact: true })
+    .getByRole("button", { name: "Registrar venta", exact: true })
     .click();
   await expect(page).toHaveURL(/\/facturacion\?guardado=1/);
   expect(JSON.parse(await readFile(stateFile, "utf8")).ventas).toHaveLength(3);
@@ -760,6 +758,42 @@ try {
       ),
     ).toBe(false);
   }
+  // Móvil: varios productos en la misma venta; al llenar una fila aparece la siguiente.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + "/facturacion/nueva");
+  await expect(
+    page.getByLabel("Cantidad fila 2", { exact: true }),
+  ).toBeHidden();
+  await page
+    .getByRole("combobox", { name: "Producto o servicio fila 1", exact: true })
+    .fill("Antena Milan");
+  await page.getByLabel("Precio fila 1", { exact: true }).fill("8");
+  await expect(
+    page.getByLabel("Cantidad fila 2", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Producto o servicio fila 2", exact: true })
+    .fill("Goma de pedal");
+  await page.getByLabel("Precio fila 2", { exact: true }).fill("3");
+  await page
+    .getByRole("combobox", { name: "Producto o servicio fila 3", exact: true })
+    .fill("Antena PSTEL");
+  await page.getByLabel("Precio fila 3", { exact: true }).fill("6");
+  await page.locator("h2", { hasText: "Productos y servicios" }).click();
+  await expect(
+    page.getByRole("button", { name: "Registrar venta (3 productos)" }),
+  ).toBeVisible();
+  await expect(page.locator(".rapida-total")).toContainText("17");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth,
+    ),
+  ).toBe(false);
+  await page.screenshot({
+    path: "/tmp/alexmar-rapida-varios-390.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(base + "/facturacion/" + cash);
   const facturaAntes = JSON.parse(await readFile(stateFile, "utf8")).ventas[0];
   await page
@@ -855,9 +889,7 @@ try {
   await expect(
     page.getByRole("heading", { name: /Comparación por tienda/ }),
   ).toBeVisible();
-  await page
-    .getByLabel("Buscar en lo ya vendido")
-    .fill("faro toyota");
+  await page.getByLabel("Buscar en lo ya vendido").fill("faro toyota");
   await expect(
     page.getByRole("heading", { name: /Ventas de “faro toyota”/ }),
   ).toBeVisible();
@@ -869,6 +901,29 @@ try {
     path: "/tmp/alexmar-ventas-busqueda.png",
     fullPage: true,
   });
+  // Gastos del negocio: se anotan desde Ventas y restan en caja.
+  await page.goto(base + "/facturacion");
+  await page.getByRole("button", { name: "Registrar gasto" }).click();
+  const gastoDialogo = page.getByRole("dialog", { name: "Registrar gasto" });
+  await gastoDialogo
+    .getByLabel("¿En qué se gastó?")
+    .fill("Pan para la merienda");
+  await gastoDialogo.getByLabel("Monto USD").fill("2,5");
+  await gastoDialogo.getByRole("button", { name: "Guardar gasto" }).click();
+  await expect(gastoDialogo).not.toBeVisible();
+  await expect(page.getByText("Pan para la merienda")).toBeVisible();
+  expect(JSON.parse(await readFile(stateFile, "utf8")).gastos[0].monto).toBe(
+    "2.5",
+  );
+  await page.screenshot({
+    path: "/tmp/alexmar-gastos-1440.png",
+    fullPage: true,
+  });
+  await page
+    .getByRole("button", { name: "Quitar gasto Pan para la merienda" })
+    .click();
+  await page.getByRole("button", { name: "Quitar", exact: true }).click();
+  await expect(page.getByText("Pan para la merienda")).toHaveCount(0);
   // Cambiar de tienda desde la franja superior.
   await page
     .locator(".tienda-actual")
