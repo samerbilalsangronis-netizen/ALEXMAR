@@ -233,6 +233,35 @@ test("control de ventas: contado y abonos son ingreso, crédito no; por tienda, 
     const t = await json(db, "control_ventas", { q: "taller" });
     assert.equal(t.busqueda.length, 1);
     igual(t.busqueda[0].importe, "40");
+    // Gastos del negocio: salida de dinero en su tienda; quitar uno lo saca.
+    const gasto = {
+      id: randomUUID(),
+      monto: "2.5",
+      concepto: "Pan para la merienda",
+      metodo: "Efectivo",
+    };
+    await json(db, "registrar_gasto", gasto);
+    await json(db, "registrar_gasto", gasto);
+    await assert.rejects(
+      () => json(db, "registrar_gasto", { ...gasto, monto: "3" }),
+      /otros datos/,
+    );
+    let g = await json(db, "control_ventas", {});
+    igual(g.resumen.gastos, "2.5");
+    igual(g.resumen.entro, "25");
+    igual(g.resumen.queda, "22.5");
+    assert.equal(g.gastos.length, 1);
+    assert.equal(g.gastos[0].concepto, "Pan para la merienda");
+    assert.equal(g.gastos[0].tienda, "pueblo_llano");
+    igual(
+      g.por_tienda.find((x: any) => x.tienda === "pueblo_llano").gastos,
+      "2.5",
+    );
+    igual(g.metodos.find((m: any) => m.metodo === "Efectivo").salio, "2.5");
+    await rpc(db, "quitar_gasto", [gasto.id]);
+    g = await json(db, "control_ventas", {});
+    igual(g.resumen.gastos, "0");
+    assert.equal(g.gastos.length, 0);
     // Otro día no muestra nada.
     const ayer = await json(db, "control_ventas", {
       desde: "2020-01-01",

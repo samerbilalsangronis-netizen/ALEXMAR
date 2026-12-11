@@ -1,5 +1,13 @@
 # HANDOFF · ALEXMAR
 
+## Venta con varios productos y gastos del negocio · 2026-12-11
+
+Pedido: al vender, Samer sentía que tras elegir un producto «se lanzaba la factura» y no podía sumar varios (antena Milan + goma de pedal + antena PSTEL); quiere que funcione como la hoja del cliente: se carga y queda registrada. Además: una sección de gastos del negocio (ej. pan para la merienda) como salida de dinero.
+
+Cambios: el editor rápido ya no tiene paso «Revisar venta»; el botón dice «Registrar venta (N productos)» y guarda directo, igual que «Agregar a la cuenta». Datos del comprobante plegados. En móvil (≤760 px) cada fila es una tarjeta (producto; cantidad, precio y quitar; total) sin desplazamiento lateral y solo se ve una fila vacía (aparece la siguiente al llenar). SQL 030 NUEVO después de 029: tabla `gastos` (tienda, método, concepto; quitar = marca `anulado`), `registrar_gasto(p)` (admin/ventas, idempotente), `quitar_gasto(id)` (admin) y `control_ventas` con `gastos` (lista, resumen, por tienda, métodos y «queda en caja»). Ventas: tarjeta «Salió dinero», sección «Gastos del negocio» con «Registrar gasto».
+
+Verificación: 73 pruebas (gastos en `tests/ventas-tiendas.test.ts`), typecheck, build y `facturacion.browser.mjs` (varios productos en 390 px, gasto registrar/quitar). Pendiente: el propietario aplica 030.
+
 ## Sin avisos de «activar SQL» (001–029) · 2026-12-11
 
 El propietario ejecutó `VERIFICAR_SQL_INSTALADOS.sql` (consulta de solo lectura; copia en la carpeta del proyecto) y confirmó 001–027 instalados. Se quitaron las pantallas `ActivarFacturacion`, `ActivarRapida`, `ActivarCompras` y el `Activar` de repetidos, los avisos de SQL 005/008/009/012/013/014 y los mensajes «Aplica el SQL 0xx» de las API y acciones: ahora cualquier error de la base se muestra tal cual en vez de disfrazarse de falta de instalación. `facturacion/nueva` y la cuenta del cliente ya no consultan `configuracion_facturacion` solo para comprobar la versión. Tras unir PR 8 (Samer aplicó 028+029) también se quitaron los avisos de 028 (abonos desde la hoja) y 029 (Ventas). Se mantienen: `version_accesos === 13` (seguridad) y la herramienta de importación. Prueba eliminada: catálogo «sin SQL 005». `tests/accesos.browser.mjs` ya fallaba en main («Export sesion doesn't exist»), igual que `redisenio`.
