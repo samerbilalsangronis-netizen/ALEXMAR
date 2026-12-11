@@ -893,9 +893,10 @@ try {
   await expect(
     page.getByRole("heading", { name: /Comparación por tienda/ }),
   ).toBeVisible();
-  await page.getByLabel("Buscar en lo ya vendido").fill("faro toyota");
+  await page.getByText("Buscar en ventas anteriores", { exact: true }).click();
+  await page.getByLabel("Buscar en ventas anteriores").fill("faro toyota");
   await expect(
-    page.getByRole("heading", { name: /Ventas de “faro toyota”/ }),
+    page.getByRole("heading", { name: /Ventas anteriores de “faro toyota”/ }),
   ).toBeVisible();
   await expect(page.locator(".ventas-fila").first()).toContainText(
     "Faro Toyota de muestra",
@@ -905,6 +906,26 @@ try {
     path: "/tmp/alexmar-ventas-busqueda.png",
     fullPage: true,
   });
+  // Vender desde el buscador principal: abre una venta nueva con ese producto, nunca una factura vieja.
+  await page.goto(base + "/facturacion");
+  await page.getByRole("combobox", { name: "Vender un producto" }).fill("faro");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole("option", { name: /Faro Toyota de muestra/ }),
+  ).toBeVisible();
+  await page.screenshot({ path: "/tmp/alexmar-vender-390.png" });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole("option", { name: /Faro Toyota de muestra/ }).click();
+  await page.waitForURL(/\/facturacion\/nueva\?producto=/);
+  await expect(
+    page.getByRole("combobox", {
+      name: "Producto o servicio fila 1",
+      exact: true,
+    }),
+  ).toHaveValue("Faro Toyota de muestra");
+  await expect(
+    page.getByLabel("Cantidad fila 2", { exact: true }),
+  ).toBeVisible();
   // Gastos del negocio: se anotan desde Ventas y restan en caja.
   await page.goto(base + "/facturacion");
   await page.getByRole("button", { name: "Registrar gasto" }).click();
