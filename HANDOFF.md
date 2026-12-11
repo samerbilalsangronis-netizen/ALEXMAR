@@ -2,7 +2,7 @@
 
 ## Estado actual (leer primero) · 2026-12-11
 
-- **Base y despliegue:** Next.js 16 + Supabase nuevo + Vercel. SQL **001–029 aplicados**: el propietario ejecutó la consulta de solo lectura `VERIFICAR_SQL_INSTALADOS.sql` (001–027 SÍ) y luego aplicó 028+029. SQL nuevo va en `supabase/migrations` con el número siguiente (030); el propietario prefiere un solo SQL combinado por entrega.
+- **Base y despliegue:** Next.js 16 + Supabase nuevo + Vercel. SQL **001–029 aplicados** (030 nuevo, de la venta con varios productos y gastos; confirmar con el propietario): el propietario ejecutó la consulta de solo lectura `VERIFICAR_SQL_INSTALADOS.sql` (001–027 SÍ) y luego aplicó 028+029. SQL nuevo va en `supabase/migrations` con el número siguiente (031); el propietario prefiere un solo SQL combinado por entrega.
 - **Accesos:** administrador = todo; General (`lectura`) solo `/consulta`. Rol verificado en proxy, servidor y DB.
 - **Dos tiendas:** Tovar y Pueblo Llano, mismo catálogo y precios, existencias separadas; tienda elegida en cookie `alexmar_tienda` (encabezado `x-tienda`). Traspasos con «Pasar a …» no cuentan como venta.
 - **Ventas:** control diario de ingresos (contado + abonos = dinero que entró; crédito va a la cuenta del cliente sin ser ingreso). Editor único: carga rápida de 15 filas.
@@ -13,6 +13,13 @@
 - **Pendiente con el propietario:** (1) conciliación de abonos del corte del sistema anterior: se le pidió confirmar si los saldos cuadran; (2) él revisa si unir Rendimiento y Reportes (Reportes aún dice que compras/proveedores «no están disponibles», texto viejo); (3) «Importar archivos» quedó al final de Configuración.
 - **Historial:** entregas hasta el 2026-11-26 en [docs/historial](docs/historial/HANDOFF_hasta_2026-11-26.md). Decisiones vigentes en DECISIONES.md.
 
+## Venta con varios productos y gastos del negocio · 2026-12-11
+
+Pedido: al vender, Samer sentía que tras elegir un producto «se lanzaba la factura» y no podía sumar varios (antena Milan + goma de pedal + antena PSTEL); quiere que funcione como la hoja del cliente: se carga y queda registrada. Además: una sección de gastos del negocio (ej. pan para la merienda) como salida de dinero.
+
+Cambios: el editor rápido ya no tiene paso «Revisar venta»; el botón dice «Registrar venta (N productos)» y guarda directo, igual que «Agregar a la cuenta». Datos del comprobante plegados. En móvil (≤760 px) cada fila es una tarjeta (producto; cantidad, precio y quitar; total) sin desplazamiento lateral y solo se ve una fila vacía (aparece la siguiente al llenar). SQL 030 NUEVO después de 029: tabla `gastos` (tienda, método, concepto; quitar = marca `anulado`), `registrar_gasto(p)` (admin/ventas, idempotente), `quitar_gasto(id)` (admin) y `control_ventas` con `gastos` (lista, resumen, por tienda, métodos y «queda en caja»). Ventas: tarjeta «Salió dinero», sección «Gastos del negocio» con «Registrar gasto».
+
+Verificación: 73 pruebas (gastos en `tests/ventas-tiendas.test.ts`), typecheck, build y `facturacion.browser.mjs` (varios productos en 390 px, gasto registrar/quitar). Pendiente: el propietario aplica 030.
 ## Estilos por pantalla y notas internas más cortas · 2026-12-11
 
 `globals.css` (4.595 líneas) se partió en 22 archivos `src/app/estilos/NN-nombre.css` en el MISMO orden original, importados con `@import`: el CSS compilado es idéntico salvo espacios (comprobado comparando el build antes/después). No se reordenaron ni fusionaron reglas repetidas para no cambiar nada visible. Las pruebas de navegador copian `src/app/estilos` a su app de prueba y aceptan `CHROMIUM`. HANDOFF se acortó: lo anterior al 2026-11-26 está en docs/historial sin cambios.
