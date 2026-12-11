@@ -42,6 +42,8 @@ export type Producto = {
   alias: string;
   precio: string | null;
   fisico: string;
+  tienda?: string;
+  existencias?: Record<string, string>;
   reservado: string;
   disponible: string;
   minimo: string;

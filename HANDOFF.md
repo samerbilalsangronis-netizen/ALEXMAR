@@ -1,5 +1,15 @@
 # HANDOFF · ALEXMAR
 
+## Dos tiendas y Ventas como control diario · 2026-12-11
+
+Pedido del propietario: Ventas no sirve para su negocio a crédito (se contaba doble: la venta a crédito y luego el pago). Quiere Ventas como control: por día ver lo vendido de contado, lo que salió a crédito a cada cliente (baja del inventario pero NO es ingreso), los abonos recibidos y lo que resta; botones D/S/M/A; buscador por producto o cliente sin salir de Ventas; pagos a proveedores como salida. Además tiene dos negocios, Tovar y Pueblo Llano: al entrar se elige la tienda; catálogo y precios únicos, existencias separadas por tienda (lo actual = Tovar; Pueblo Llano empieza en 0).
+
+SQL 029 NUEVO después de 028: columna `tienda` ('tovar'|'pueblo_llano', existentes = tovar) en ventas, pagos_venta, abonos_cuenta, movimientos_cuenta, pagos_compra, compras y movimientos_stock. `alexmar.tienda_actual()` lee el encabezado `x-tienda` que envía `src/lib/supabase.ts` desde la cookie `alexmar_tienda` (o `alexmar.tienda` de la transacción). Los movimientos de stock ligados a un documento toman la tienda del documento (disparador `asignar_tienda`: venta/anulación/edición/pendiente → venta; compra → compra; sincronización → Tovar). Las lecturas de stock de emitir_venta, editar_factura_cuenta, vincular_producto_pendiente, anular/editar_compra, mover_existencia, ajustar_stock, kardex, ficha_producto (devuelve `tienda` y `existencias`) y la vista `catalogo_organizado` cuentan solo su tienda (parche por texto exacto vía `pg_get_functiondef`; si el texto no coincide, no instala nada). Nuevas: `pasar_mercancia(p)` (traslado, no es venta) y `control_ventas(p)` (dinero que entró = cobros de facturas + abonos a deuda sin factura; crédito aparte; por tienda; métodos; proveedores; búsqueda en todas las fechas). `metricas_generales` sigue sumando ambas tiendas.
+
+Interfaz: selector de tienda en la franja superior (y ventana obligatoria si no hay cookie); `/facturacion` reescrita como control diario; `/facturacion/nueva` solo usa el editor rápido (se retiró EditorVenta de borradores y `tabla-facturas.tsx`); ficha de producto con existencia por tienda, conteo por tienda y botón «Pasar a …».
+
+Verificación: 73 pruebas (nueva `tests/ventas-tiendas.test.ts`), typecheck, build; facturacion, compras, notas, catalogo y repetidos `.browser.mjs` correctos con CHROMIUM=/opt/pw-browsers/chromium (los browser tests fijan la cookie de tienda). `accesos` y `redisenio` ya fallaban en main. Pendiente: el propietario aplica 028+029 (un solo bloque).
+
 ## Ficha del cliente ordenada y factura general única · 2026-12-11
 
 Pedido del propietario: la ficha tenía tres historiales (completo, anterior, facturas), filtros, panel de abonos y muchos botones. Pidió: un solo historial con pestañas; quitar «Editar abonos» y poner un lápiz al pasar el mouse junto a cada abono o producto; y que un cliente a crédito tenga UNA sola factura general (no factura 1, 2, 3 del mismo cliente), generada con un botón pequeño de impresora arriba a la derecha que ofrezca WhatsApp y PDF.

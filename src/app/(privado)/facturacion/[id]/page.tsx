@@ -31,7 +31,7 @@ export default async function FichaVenta({
   const p = await searchParams;
   return (
     <>
-      <Link href="/facturacion">← Volver a facturación</Link>
+      <Link href="/facturacion">← Volver a ventas</Link>
       <Cabecera
         titulo={numeroVenta(v)}
         subtitulo={`${v.estado === "confirmada" ? "Emitida" : v.estado === "borrador" ? "Borrador" : "Anulada"} · USD · ${fecha(v.emitido || v.creado)}`}
@@ -104,12 +104,6 @@ export default async function FichaVenta({
       {v.estado === "borrador" && (
         <section className="panel no-imprimir">
           <h2>Revisar y emitir</h2>
-          <Link
-            className="boton secundario"
-            href={"/facturacion/nueva?editar=" + id}
-          >
-            Editar borrador
-          </Link>
           <form action={emitirVenta} className="formulario">
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="version" value={v.version} />

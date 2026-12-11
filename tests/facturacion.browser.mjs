@@ -186,6 +186,14 @@ if(n==='corregir_abono_cliente'){
  const anterior=a.actual;e.correccionesAbonos??=[];e.correccionesAbonos.push({id:p.clave,origen_id:a.id,anterior,nuevo:p.monto,metodo_anterior:a.metodo,metodo:p.metodo,referencia_anterior:a.referencia||'',referencia:p.referencia,motivo:p.motivo,autor:'Admin de prueba',creado:'2026-11-26T15:00:00Z'});
  v.pagado=new Decimal(v.pagado).minus(anterior).plus(p.monto).toFixed();v.saldo=total.minus(v.pagado).toFixed();a.actual=p.monto;a.metodo=p.metodo;a.referencia=p.referencia;a.correcciones++;
  v.pagos.push({tipo:'reversion',monto:new Decimal(anterior).negated().toFixed(),metodo:'Zelle',creado:'2026-11-26T15:00:00Z'},{tipo:'cobro',monto:p.monto,metodo:p.metodo,creado:'2026-11-26T15:00:00Z',abono:a.id,id:p.clave});await guardar();return {data:p.clave};}
+if(n==='control_ventas'){const D=x=>new Decimal(x||0),vs=e.ventas.filter(v=>v.estado==='confirmada'),cont=vs.filter(v=>v.condicion==='contado'),cred=vs.filter(v=>v.condicion==='credito');
+ const pc=cont.reduce((s,v)=>s.plus(v.pagado),D(0)),ab=e.abonos.map(a=>({fecha:'2026-11-23T16:00:00Z',tienda:'tovar',monto:a.actual,metodo:a.metodo,cliente_id:a.cliente_id,cliente:e.clientes.find(c=>c.id===a.cliente_id)?.nombre,debe:'0'})),at=ab.reduce((s,a)=>s.plus(a.monto),D(0)),ct=cred.reduce((s,v)=>s.plus(v.total),D(0)),q=(args.p.q||'').toLowerCase();
+ return {data:{resumen:{contado:pc.toFixed(),abonos:at.toFixed(),entro:pc.plus(at).toFixed(),credito:ct.toFixed(),proveedores:'0',queda:pc.plus(at).toFixed(),ventas_contado:cont.length,clientes_credito:new Set(cred.map(v=>v.cliente_id)).size,clientes_abono:ab.length,por_cobrar:cred.reduce((s,v)=>s.plus(v.saldo),D(0)).toFixed()},
+ por_tienda:[{tienda:'tovar',entro:pc.plus(at).toFixed(),credito:ct.toFixed()},{tienda:'pueblo_llano',entro:'0',credito:'0'}],
+ metodos:[...new Set(cont.map(v=>v.metodo_pago))].map(m=>({metodo:m,entro:cont.filter(v=>v.metodo_pago===m).reduce((s,v)=>s.plus(v.pagado),D(0)).toFixed(),salio:'0'})),
+ contado:cont.map(v=>({id:v.id,fecha:v.emitido,tienda:'tovar',total:v.total,metodo:v.metodo_pago,productos:v.lineas.map(l=>l.descripcion+(l.cantidad!=='1'?' ×'+l.cantidad:'')).join(' · '),cliente:v.cliente?.nombre})),
+ credito:cred.map(v=>({id:v.id,fecha:v.emitido,tienda:'tovar',total:v.total,pagado:v.abono||'0',productos:v.lineas.map(l=>l.descripcion).join(' · '),cliente_id:v.cliente_id,cliente:v.cliente.nombre,debe:v.saldo})),
+ abonos:ab,proveedores:[],busqueda:q?vs.flatMap(v=>v.lineas.filter(l=>(l.descripcion+' '+v.cliente.nombre).toLowerCase().includes(q)).map(l=>({venta_id:v.id,fecha:v.emitido,tienda:'tovar',condicion:v.condicion,cliente:v.cliente.nombre,descripcion:l.descripcion,cantidad:l.cantidad,precio:l.precio,importe:l.importe}))):null}};}
 throw new Error('RPC no simulada '+n);}
 const db={rpc,auth:{getUser:async()=>({data:{user:{id:'44444444-4444-4444-8444-444444444444'}}})}};
 export function conexionPublicaPdf(){return db;}export async function conexion(){return db;}export async function sesion(){return {db,perfil:await perfil()};}export async function consultar(n,p={}){const r=await rpc(n,p);if(r.error)throw new Error(r.error.message);return r.data;}
@@ -232,6 +240,15 @@ try {
   const errores = [];
   page.on("pageerror", (e) => errores.push(e.message));
   await page.goto(base + "/facturacion");
+  // Al entrar se elige la tienda; sin elegir, nada más se puede tocar.
+  await page
+    .getByRole("dialog", { name: "¿En qué tienda estás trabajando?" })
+    .getByRole("button", { name: "Tovar", exact: true })
+    .click();
+  await expect(page.locator(".tienda-inicio")).toHaveCount(0);
+  await expect(
+    page.locator(".tienda-actual button[aria-pressed=true]"),
+  ).toHaveText("Tovar");
   await page
     .locator("main")
     .getByRole("link", { name: "Registrar venta", exact: true })
@@ -787,6 +804,73 @@ try {
   await expect(page.locator("main h1")).toHaveText(
     "Cliente conversión de prueba",
   );
+  // Ventas: control del día, búsqueda sin salir de ventas, D/S/M/A y tienda.
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(base + "/facturacion");
+    await expect(page.getByText(/DINERO QUE ENTRÓ/)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Vendido de contado/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Salió a crédito/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /Abonos recibidos/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Cuadre de caja" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+    ).toBe(false);
+    await page.screenshot({
+      path: "/tmp/alexmar-ventas-" + width + ".png",
+      fullPage: true,
+    });
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page
+    .getByRole("navigation", { name: "Periodo" })
+    .getByRole("link", { name: "S", exact: true })
+    .click();
+  await page.waitForURL(/v=s/);
+  await expect(
+    page
+      .getByRole("navigation", { name: "Periodo" })
+      .getByRole("link", { name: "S", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await page
+    .getByRole("navigation", { name: "Tienda" })
+    .getByRole("link", { name: "Las dos", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: /Comparación por tienda/ }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Buscar producto o cliente en las ventas")
+    .fill("faro toyota");
+  await expect(
+    page.getByRole("heading", { name: /Ventas de “faro toyota”/ }),
+  ).toBeVisible();
+  await expect(page.locator(".ventas-fila").first()).toContainText(
+    "Faro Toyota de muestra",
+  );
+  expect(new URL(page.url()).pathname).toBe("/facturacion");
+  await page.screenshot({
+    path: "/tmp/alexmar-ventas-busqueda.png",
+    fullPage: true,
+  });
+  // Cambiar de tienda desde la franja superior.
+  await page
+    .locator(".tienda-actual")
+    .getByRole("button", { name: "Pueblo Llano" })
+    .click();
+  await expect(
+    page.locator(".tienda-actual button[aria-pressed=true]"),
+  ).toHaveText("Pueblo Llano");
   await writeFile(rolFile, JSON.stringify("lectura"));
   const denegado = await page.request.post(base + "/api/facturacion/rapida", {
     headers: { origin: base },

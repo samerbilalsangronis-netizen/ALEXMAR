@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
       retirar_cliente: "retirar_cliente",
       retirar_proveedor: "retirar_proveedor",
       mover_existencia: "mover_existencia",
+      pasar_mercancia: "pasar_mercancia",
       registrar_pendiente: "registrar_producto_pendiente",
     };
     const funcion = funciones[entrada.accion];
