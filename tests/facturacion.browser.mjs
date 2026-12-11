@@ -926,6 +926,35 @@ try {
   await expect(
     page.getByLabel("Cantidad fila 2", { exact: true }),
   ).toBeVisible();
+  // Producto que no está en el inventario: se agrega desde el mismo buscador y se vende.
+  await page.goto(base + "/facturacion");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole("combobox", { name: "Vender un producto" })
+    .fill("Antena Milan");
+  await expect(page.getByText("No está en el inventario.")).toBeVisible();
+  await page
+    .getByRole("button", { name: /Agregar «Antena Milan» al inventario/ })
+    .click();
+  const alta = page.getByRole("form", { name: "Agregar producto al inventario" });
+  await expect(alta.getByLabel("Nombre")).toHaveValue("Antena Milan");
+  await alta.getByLabel("Precio USD").fill("12");
+  await alta.getByLabel(/Cuántas tienes en/).fill("3");
+  await page.screenshot({ path: "/tmp/alexmar-vender-nuevo-390.png" });
+  await alta.getByRole("button", { name: "Guardar y vender" }).click();
+  await page.waitForURL(/\/facturacion\/nueva\?producto=/);
+  await expect(
+    page.getByRole("combobox", {
+      name: "Producto o servicio fila 1",
+      exact: true,
+    }),
+  ).toHaveValue("Antena Milan");
+  {
+    const e = JSON.parse(await readFile(stateFile, "utf8"));
+    const milan = e.productos.find((a) => a.nombre === "Antena Milan");
+    expect(milan?.disponible).toBe("3");
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
   // Gastos del negocio: se anotan desde Ventas y restan en caja.
   await page.goto(base + "/facturacion");
   await page.getByRole("button", { name: "Registrar gasto" }).click();

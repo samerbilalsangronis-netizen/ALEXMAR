@@ -11,7 +11,7 @@
   background: var(--superficie);
   color: var(--acento);
 }
-.vender-rapido input {
+.vender-rapido > input {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -20,7 +20,7 @@
   padding: 10px 0;
   font-size: 16px;
 }
-.vender-rapido input:focus {
+.vender-rapido > input:focus {
   outline: none;
 }
 .vender-opciones {
@@ -38,7 +38,7 @@
   box-shadow: 0 12px 30px rgb(0 0 0 / 0.15);
   color: var(--tinta);
 }
-.vender-opciones button {
+.vender-opciones > button {
   display: flex;
   justify-content: space-between;
   gap: 10px;
@@ -50,7 +50,7 @@
   color: var(--tinta);
   box-shadow: none;
 }
-.vender-opciones button:hover {
+.vender-opciones > button:hover {
   background: var(--elevado);
 }
 .vender-opciones small {
@@ -74,4 +74,30 @@
   display: block;
   font-size: 12px;
   font-weight: 600;
+}
+.vender-opciones .vender-nuevo {
+  border-top: 1px solid var(--borde);
+  border-radius: 0;
+  color: var(--acento);
+  justify-content: flex-start;
+}
+.vender-alta {
+  display: grid;
+  gap: 8px;
+  padding: 6px;
+}
+.vender-alta label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.vender-alta-fila {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.vender-alta .acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
