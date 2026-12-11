@@ -7,7 +7,6 @@ import {
   type Compatibilidad,
 } from "@/components/compatibilidades";
 import { notFound } from "next/navigation";
-import { randomUUID } from "node:crypto";
 import { consultar, sesion } from "@/lib/supabase";
 import {
   Producto,
@@ -19,7 +18,6 @@ import {
 } from "@/lib/formatos";
 import {
   guardarProducto,
-  ajustarStock,
   guardarClasificacion,
 } from "@/app/actions";
 import { Cabecera, Avisos, Paginacion } from "@/components/comunes";
@@ -242,27 +240,6 @@ export default async function Ficha({
         edita={edita}
         parametros={p}
       />
-      {edita && (
-        <details className="panel">
-          <summary>
-            Ajustar existencia por conteo en {nombreTienda(a.tienda)}
-          </summary>
-          <form action={ajustarStock} className="formulario">
-            <input name="id" value={id} type="hidden" />
-            <input name="clave" value={randomUUID()} type="hidden" />
-            <label>
-              Unidades contadas en {nombreTienda(a.tienda)}
-              <input name="contado" inputMode="decimal" required />
-            </label>
-            <label>
-              Motivo
-              <input name="motivo" required minLength={5} />
-            </label>
-            <button>Registrar ajuste</button>
-            <small>Se registra la diferencia como movimiento trazable.</small>
-          </form>
-        </details>
-      )}
       <section className="panel">
         <h2>Historial de existencias</h2>
         <div className="tabla-contenedor">

@@ -1,5 +1,9 @@
 # HANDOFF · ALEXMAR
 
+## Un solo botón «Cambiar existencia» en la ficha de producto · 2026-12-11
+
+Pedido del propietario: unir «Mover existencia» y «Ajustar existencia por conteo». `MoverExistencia` muestra un único botón que abre un diálogo con cuatro opciones: Agregar, Retirar, Ajustar por conteo (usa la acción `ajustarStock` de siempre, en la tienda actual) y Pasar a la otra tienda. Se quitó el panel plegable de conteo de la ficha. Sin SQL. Prueba en `tests/facturacion.browser.mjs`.
+
 ## Menú sin «Importar archivos» y buscador del inventario solo con la lista · 2026-12-11
 
 Pedido del propietario tras la revisión general: retirar «Importar archivos» del menú (ya no se usa a diario) y dejarlo como enlace al final de Configuración (la ruta /migracion sigue existiendo); también se quitó del panel «Todo a un paso». Inventario: al escribir en el buscador ya no se vuelve a armar la pantalla en el servidor. `FormularioVivo` acepta `soloLista` (aquí `["q"]`): si solo cambió ese campo, actualiza la URL con `history.replaceState`; `ResultadosInventario` (cliente) pide `GET /api/inventario/productos` (solo administrador, verificación en paralelo, filtros en `lib/lista-inventario.ts`), muestra la lista al momento y luego hace `router.refresh()` en segundo plano para poner al día menús, conteos, chips y enlaces sin parpadeo. Cualquier otro filtro sigue navegando como antes. Prueba: `tests/catalogo.browser.mjs` (comprueba que se usa la API y que los enlaces conservan la búsqueda). Sin SQL.

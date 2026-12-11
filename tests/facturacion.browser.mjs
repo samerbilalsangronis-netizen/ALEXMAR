@@ -692,12 +692,18 @@ try {
   ).toHaveCount(0);
   await page.goto(base + "/inventario/22222222-2222-4222-8222-222222222222");
   await page
-    .getByRole("button", { name: "Agregar unidades", exact: true })
+    .getByRole("button", { name: "Cambiar existencia", exact: true })
     .click();
   const movimiento = page.getByRole("dialog", {
-    name: "Agregar unidades",
+    name: "Cambiar existencia",
     exact: true,
   });
+  await expect(
+    movimiento.getByRole("radio", { name: "Agregar", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  await expect(
+    movimiento.getByRole("radio", { name: "Ajustar por conteo", exact: true }),
+  ).toBeVisible();
   await movimiento.getByLabel("Cantidad", { exact: true }).fill("5");
   await movimiento
     .getByLabel("Motivo", { exact: true })
