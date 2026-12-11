@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { sesion } from "@/lib/supabase";
 import { Cabecera } from "@/components/comunes";
 import { FormularioVivo } from "@/components/formulario-vivo";
+import { VenderRapido } from "@/components/vender-rapido";
 import { RegistrarGasto, QuitarGasto } from "@/components/gastos-negocio";
 import { cantidad, monto } from "@/lib/formatos";
 import {
@@ -160,6 +161,8 @@ export default async function Ventas({
           Venta registrada.
         </p>
       )}
+      <VenderRapido tienda={nombreTienda(actual)} />
+
       <section className="ventas-barra">
         <div className="ventas-dia">
           <Link
@@ -208,36 +211,35 @@ export default async function Ventas({
         )}
       </section>
 
-      <FormularioVivo className="ventas-buscar">
-        <input type="hidden" name="v" value={vista} />
-        <input type="hidden" name="f" value={rango.fecha} />
-        <input type="hidden" name="t" value={filtroTienda} />
-        <Search size={17} aria-hidden="true" />
-        <input
-          name="q"
-          defaultValue={q}
-          aria-label="Buscar en lo ya vendido"
-          placeholder="Buscar en lo ya vendido… (ej. bombillo H4)"
-          autoComplete="off"
-        />
-        {q && <Link href={enlace({ q: "" })}>Limpiar</Link>}
-      </FormularioVivo>
+      <details className="ventas-historial" open={Boolean(q)}>
+        <summary>Buscar en ventas anteriores</summary>
+        <FormularioVivo className="ventas-buscar">
+          <input type="hidden" name="v" value={vista} />
+          <input type="hidden" name="f" value={rango.fecha} />
+          <input type="hidden" name="t" value={filtroTienda} />
+          <Search size={17} aria-hidden="true" />
+          <input
+            name="q"
+            defaultValue={q}
+            aria-label="Buscar en ventas anteriores"
+            placeholder="¿Cuándo y a quién se vendió…? (producto o cliente)"
+            autoComplete="off"
+          />
+          {q && <Link href={enlace({ q: "" })}>Cerrar</Link>}
+        </FormularioVivo>
+      </details>
 
       {d.busqueda ? (
         <section className="panel ventas-lista">
           <h2>
-            Ventas de “{q}”{" "}
+            Ventas anteriores de “{q}”{" "}
             <em>{d.busqueda.length} resultados · todas las fechas</em>
           </h2>
           {d.busqueda.length === 0 && (
             <p className="muted">No hay ventas con ese producto o cliente.</p>
           )}
           {d.busqueda.map((b, i) => (
-            <Link
-              className="ventas-fila"
-              key={b.venta_id + i}
-              href={"/facturacion/" + b.venta_id}
-            >
+            <div className="ventas-fila" key={b.venta_id + i}>
               <div>
                 {b.descripcion} ×{cantidad(b.cantidad)}
                 <small>
@@ -253,8 +255,14 @@ export default async function Ventas({
               <div className="ventas-monto">
                 {monto(b.importe)}
                 <small>{monto(b.precio)} c/u</small>
+                <Link
+                  className="ventas-ver"
+                  href={"/facturacion/" + b.venta_id}
+                >
+                  Ver factura
+                </Link>
               </div>
-            </Link>
+            </div>
           ))}
         </section>
       ) : (

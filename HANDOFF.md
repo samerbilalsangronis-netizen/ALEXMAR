@@ -13,6 +13,10 @@
 - **Pendiente con el propietario:** (1) conciliación de abonos del corte del sistema anterior: se le pidió confirmar si los saldos cuadran; (2) él revisa si unir Rendimiento y Reportes (Reportes aún dice que compras/proveedores «no están disponibles», texto viejo); (3) «Importar archivos» quedó al final de Configuración.
 - **Historial:** entregas hasta el 2026-11-26 en [docs/historial](docs/historial/HANDOFF_hasta_2026-11-26.md). Decisiones vigentes en DECISIONES.md.
 
+## Buscador de Ventas para vender · 2026-12-11
+
+Problema del propietario: escribió «goma de puerta» en el buscador de Ventas para vender y se abrió la factura vieja V-000040 (con productos que no eligió). Ese buscador era el de ventas anteriores y cada resultado enlazaba a su factura; no se creó nada. Cambio: arriba de Ventas hay un buscador grande «Vender: escribe el producto» (`src/components/vender-rapido.tsx`, usa `/api/facturacion/buscar?tipo=productos`, muestra existencias de la tienda actual) que abre `/facturacion/nueva?producto=<id>` con ese producto en la fila 1 para seguir agregando. «Buscar en ventas anteriores» queda plegado debajo; sus resultados ya no son enlaces completos, solo un pequeño «Ver factura». Estilos en `estilos/24-vender-rapido.css`. Sin SQL.
+
 ## Venta con varios productos y gastos del negocio · 2026-12-11
 
 Pedido: al vender, Samer sentía que tras elegir un producto «se lanzaba la factura» y no podía sumar varios (antena Milan + goma de pedal + antena PSTEL); quiere que funcione como la hoja del cliente: se carga y queda registrada. Además: una sección de gastos del negocio (ej. pan para la merienda) como salida de dinero.
