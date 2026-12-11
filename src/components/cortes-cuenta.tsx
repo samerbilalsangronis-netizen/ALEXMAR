@@ -57,7 +57,7 @@ export function LimpiarCuenta({ clienteId }: { clienteId: string }) {
         <div className="factura-confirmar-cobro">
           <p>
             La cuenta está pagada. La hoja quedará en blanco y todo lo anterior
-            se guardará abajo en <strong>Historial anterior</strong>.
+            se guardará en la pestaña <strong>Cuentas anteriores</strong>.
           </p>
           <div className="acciones">
             <button

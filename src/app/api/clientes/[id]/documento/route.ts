@@ -119,7 +119,7 @@ export async function POST(
         (factura
           ? "factura-" +
             String(datos.tipo === "factura" ? datos.factura.numero : "")
-          : "cuenta-" + id) + ".pdf";
+          : "factura-alexmar-" + id.slice(0, 8)) + ".pdf";
     const { data, error } = await db.rpc("guardar_pdf_compartido", {
       p_cliente: id,
       p_factura: factura,

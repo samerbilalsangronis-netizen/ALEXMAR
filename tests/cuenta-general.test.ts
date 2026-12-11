@@ -216,3 +216,66 @@ test("PDF: cada producto de una carga va en su propia fila con saldo acumulado",
   );
   assert.equal(filas[1].cantidad, "2");
 });
+
+test("lápiz de abono: cada fila verde abre su abono original (SQL 028)", async () => {
+  const db = await instalar();
+  try {
+    await cargo(db, "50");
+    await cargo(db, "30");
+    let d = await cuenta(db);
+    await abonar(db, d.final, "170");
+    d = await cuenta(db);
+    const filas = d.filas.filter((f: any) => f.tipo === "ABONO");
+    const historico = await rpc(db, "abono_de_fila", [cliente, filas[0].id]);
+    assert.equal(historico.tipo, "historico");
+    assert.equal(historico.actual, "20");
+    const repartido = await rpc(db, "abono_de_fila", [cliente, filas[1].id]);
+    assert.equal(repartido.tipo, "cuenta");
+    assert.equal(repartido.actual, "170");
+    assert.equal(repartido.editable, true);
+    // Corregido: la fila "Abono corregido" apunta al mismo abono original.
+    await json(db, "corregir_abono_cliente", {
+      clave: randomUUID(),
+      id: repartido.id,
+      tipo: repartido.tipo,
+      cliente_id: cliente,
+      revision: repartido.revision,
+      monto: "100",
+      metodo: "Zelle",
+      referencia: "",
+      motivo: "Monto mal escrito",
+      confirmado: true,
+    });
+    d = await cuenta(db);
+    const corregida = d.filas.find((f: any) =>
+      f.descripcion.startsWith("Abono corregido"),
+    );
+    const mismo = await rpc(db, "abono_de_fila", [cliente, corregida.id]);
+    assert.equal(mismo.id, repartido.id);
+    assert.equal(mismo.actual, "100");
+    // Un cargo no es abono.
+    const cargoFila = d.filas.find((f: any) => f.tipo === "CARGO");
+    assert.equal(await rpc(db, "abono_de_fila", [cliente, cargoFila.id]), null);
+    await db.exec(`set app.usuario='${general}'`);
+    await assert.rejects(
+      () => rpc(db, "abono_de_fila", [cliente, filas[0].id]),
+      /permiso/,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("factura general: la hoja no muestra números internos de factura", async () => {
+  const { descripcionHoja } = await import("../src/lib/lineas-cuenta");
+  assert.equal(
+    descripcionHoja("Factura V-000012 · Faro (1 × 10 USD)"),
+    "Faro (1 × 10 USD)",
+  );
+  assert.equal(descripcionHoja("Factura V-000012"), "Productos cargados");
+  assert.equal(
+    descripcionHoja("Cobro factura V-000012 · Zelle"),
+    "Abono · Zelle",
+  );
+  assert.equal(descripcionHoja("Abono · Zelle"), "Abono · Zelle");
+});

@@ -25,6 +25,16 @@ export type FacturaCuenta = {
 export const etiquetaFactura = (numero: number) =>
   "V-" + String(numero).padStart(6, "0");
 
+/**
+ * Cada cliente a crédito tiene UNA sola factura general: en la hoja y en el PDF no se
+ * muestran los números internos de cada carga (V-000123). Por dentro se conservan.
+ */
+export function descripcionHoja(d: string) {
+  const cobro = /^Cobro factura V-\d+/i;
+  if (cobro.test(d)) return "Abono" + d.replace(cobro, "");
+  return d.replace(/^Factura V-\d+( · )?/i, "") || "Productos cargados";
+}
+
 /** Agrupa líneas consecutivas por separador, conservando el orden. */
 export function agruparPorSeccion(lineas: LineaCuenta[]) {
   const grupos: { seccion: string; lineas: LineaCuenta[] }[] = [];
@@ -60,7 +70,7 @@ export function aplanarCuenta(
   for (const m of filas) {
     const f = porMovimiento.get(m.id);
     if (!f || !f.lineas.length) {
-      salida.push(m);
+      salida.push({ ...m, descripcion: descripcionHoja(m.descripcion) });
       continue;
     }
     let saldo = new DecimalBase(m.saldo).minus(m.importe);

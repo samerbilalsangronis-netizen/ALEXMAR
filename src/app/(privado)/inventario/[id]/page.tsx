@@ -1,3 +1,4 @@
+import { TIENDAS, nombreTienda } from "@/lib/tiendas";
 import { MoverExistencia } from "@/components/mover-existencia";
 import type { ClasificacionProducto } from "@/lib/catalogo";
 import Link from "next/link";
@@ -85,7 +86,7 @@ export default async function Ficha({
       >
         {edita && (
           <div className="acciones">
-            <MoverExistencia id={id} />
+            <MoverExistencia id={id} tienda={a.tienda} />
             <Link className="boton" href={"/facturacion/nueva?producto=" + id}>
               Registrar venta
             </Link>
@@ -99,8 +100,18 @@ export default async function Ficha({
           <strong>{monto(a.precio)}</strong>
         </article>
         <article>
-          <small>EXISTENCIA FÍSICA</small>
+          <small>EXISTENCIA EN {nombreTienda(a.tienda).toUpperCase()}</small>
           <strong>{cantidad(a.fisico)}</strong>
+          {a.existencias && (
+            <span>
+              {TIENDAS.filter((t) => t.id !== (a.tienda ?? "tovar"))
+                .map(
+                  (t) =>
+                    t.nombre + ": " + cantidad(a.existencias?.[t.id] ?? "0"),
+                )
+                .join(" · ")}
+            </span>
+          )}
         </article>
         <article>
           <small>RESERVADO</small>
@@ -233,12 +244,14 @@ export default async function Ficha({
       />
       {edita && (
         <details className="panel">
-          <summary>Ajustar existencia por conteo</summary>
+          <summary>
+            Ajustar existencia por conteo en {nombreTienda(a.tienda)}
+          </summary>
           <form action={ajustarStock} className="formulario">
             <input name="id" value={id} type="hidden" />
             <input name="clave" value={randomUUID()} type="hidden" />
             <label>
-              Existencia física contada
+              Unidades contadas en {nombreTienda(a.tienda)}
               <input name="contado" inputMode="decimal" required />
             </label>
             <label>

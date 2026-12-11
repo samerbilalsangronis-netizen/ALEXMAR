@@ -13,7 +13,16 @@ const fechaHora = (s: string) =>
     timeStyle: "short",
     timeZone: "America/Caracas",
   }).format(new Date(s));
-export function CorregirAbonoCliente({ abono }: { abono: AbonoEditable }) {
+export function CorregirAbonoCliente({
+  abono,
+  abrirAlMontar = false,
+  alCerrar,
+}: {
+  abono: AbonoEditable;
+  /** Abre la ventana al aparecer (lápiz de la hoja) y oculta el botón propio. */
+  abrirAlMontar?: boolean;
+  alCerrar?: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null),
     intento = useRef<{ clave: string; firma: string } | null>(null),
     enviando = useRef(false),
@@ -73,7 +82,13 @@ export function CorregirAbonoCliente({ abono }: { abono: AbonoEditable }) {
   function cerrar() {
     setAbierto(false);
     dialog.current?.close();
+    alCerrar?.();
   }
+  useEffect(() => {
+    if (abrirAlMontar) abrir();
+    // Solo al aparecer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   function preparar(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -132,17 +147,22 @@ export function CorregirAbonoCliente({ abono }: { abono: AbonoEditable }) {
   }
   return (
     <>
-      <button type="button" className="secundario" onClick={abrir}>
-        <Pencil size={15} />
-        {abono.editable ? "Editar abono" : "Ver abono"}
-      </button>
+      {!abrirAlMontar && (
+        <button type="button" className="secundario" onClick={abrir}>
+          <Pencil size={15} />
+          {abono.editable ? "Editar abono" : "Ver abono"}
+        </button>
+      )}
       <dialog
         ref={dialog}
         className="factura-dialogo correccion-abono"
         aria-label="Corregir abono"
         onCancel={(e) => {
           if (busy) e.preventDefault();
-          else setAbierto(false);
+          else {
+            setAbierto(false);
+            alCerrar?.();
+          }
         }}
       >
         <h2>Corregir abono</h2>

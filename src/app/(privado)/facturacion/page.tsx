@@ -1,12 +1,94 @@
-import { FormularioVivo } from "@/components/formulario-vivo";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { sesion } from "@/lib/supabase";
-import { Cabecera, Paginacion } from "@/components/comunes";
-import { monto, pagina } from "@/lib/formatos";
-import { TablaFacturas, type ListaFacturas } from "@/components/tabla-facturas";
-export default async function Facturacion({
+import { Cabecera } from "@/components/comunes";
+import { FormularioVivo } from "@/components/formulario-vivo";
+import { cantidad, monto } from "@/lib/formatos";
+import {
+  COOKIE_TIENDA,
+  TIENDAS,
+  nombreTienda,
+  tiendaDeCookie,
+} from "@/lib/tiendas";
+import {
+  VISTAS,
+  cuando,
+  hoyCaracas,
+  mover,
+  periodo,
+  titulo,
+  vistaValida,
+} from "@/lib/periodo-ventas";
+
+type Control = {
+  resumen: {
+    contado: string;
+    abonos: string;
+    entro: string;
+    credito: string;
+    proveedores: string;
+    queda: string;
+    ventas_contado: number;
+    clientes_credito: number;
+    clientes_abono: number;
+    por_cobrar: string;
+  };
+  por_tienda: { tienda: string; entro: string; credito: string }[];
+  metodos: { metodo: string; entro: string; salio: string }[];
+  contado: {
+    id: string;
+    fecha: string;
+    tienda: string;
+    total: string;
+    metodo: string | null;
+    productos: string;
+    cliente: string | null;
+  }[];
+  credito: {
+    id: string;
+    fecha: string;
+    tienda: string;
+    total: string;
+    pagado: string;
+    productos: string;
+    cliente_id: string;
+    cliente: string;
+    debe: string;
+  }[];
+  abonos: {
+    fecha: string;
+    tienda: string;
+    monto: string;
+    metodo: string;
+    cliente_id: string | null;
+    cliente: string | null;
+    debe: string;
+  }[];
+  proveedores: {
+    fecha: string;
+    tienda: string;
+    monto: string;
+    metodo: string;
+    proveedor: string;
+  }[];
+  busqueda:
+    | {
+        venta_id: string;
+        fecha: string;
+        tienda: string;
+        condicion: string;
+        cliente: string | null;
+        descripcion: string;
+        cantidad: string;
+        precio: string;
+        importe: string;
+      }[]
+    | null;
+};
+
+export default async function Ventas({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string>>;
@@ -14,146 +96,368 @@ export default async function Facturacion({
   const { db, perfil } = await sesion();
   if (!["administrador", "ventas"].includes(perfil.rol)) notFound();
   const p = await searchParams;
-  const filtros = {
-    q: p.q || "",
-    estado: p.estado || "vigentes",
-    cobro: p.cobro || "",
-    desde: p.desde || "",
-    hasta: p.hasta || "",
-  };
-  let { data, error } = await db.rpc("buscar_ventas", {
-    p: { ...filtros, pagina: pagina(p.pagina) },
+  const actual =
+    tiendaDeCookie((await cookies()).get(COOKIE_TIENDA)?.value) ?? "tovar";
+  const filtroTienda =
+    p.t === "todas" ? "todas" : (tiendaDeCookie(p.t) ?? actual);
+  const hoy = hoyCaracas();
+  const vista = vistaValida(p.v);
+  const rango = periodo(vista, p.f, hoy);
+  const q = (p.q || "").slice(0, 100);
+  const { data, error } = await db.rpc("control_ventas", {
+    p: {
+      desde: rango.desde,
+      hasta: rango.hasta,
+      tienda: filtroTienda === "todas" ? "" : filtroTienda,
+      q,
+    },
   });
-  const pendiente020 = !error && data && data.version_operacion !== 20;
-  if (pendiente020 && filtros.estado === "vigentes") {
-    const anterior = await db.rpc("buscar_ventas", {
-      p: { ...filtros, estado: "", pagina: pagina(p.pagina) },
+  if (error && ["PGRST202", "42883"].includes(error.code))
+    return (
+      <>
+        <Cabecera titulo="Ventas" subtitulo="Control de ingresos por día." />
+        <section className="aviso">
+          <h2>Falta instalar el SQL de tiendas y ventas</h2>
+          <p>
+            Aplica una vez el SQL 029 en Supabase (después del 028) para ver el
+            control de ventas.
+          </p>
+        </section>
+      </>
+    );
+  if (error) throw new Error(error.message);
+  const d = data as Control;
+  const r = d.resumen;
+  const enlace = (cambios: Record<string, string>) => {
+    const u = new URLSearchParams({
+      v: vista,
+      f: rango.fecha,
+      t: filtroTienda,
+      ...(q ? { q } : {}),
+      ...cambios,
     });
-    data = anterior.data;
-    error = anterior.error;
-  }
-  if (error && !["PGRST202", "42883"].includes(error.code))
-    throw new Error(error.message);
-  const d = data as ListaFacturas | null;
-  const activo = (estado: string, cobro: string) =>
-    filtros.estado === estado && filtros.cobro === cobro;
+    return "/facturacion?" + u.toString();
+  };
+  const esHoy = rango.desde <= hoy && hoy <= rango.hasta;
+  const deLasDos = filtroTienda === "todas";
+  const etiquetaTienda = (t: string) =>
+    deLasDos ? <span className="ventas-tienda">{nombreTienda(t)}</span> : null;
+  const queHoy =
+    vista === "d" ? (esHoy ? "hoy" : "ese día") : "en este periodo";
   return (
     <>
       <Cabecera
         titulo="Ventas"
-        subtitulo="Registra cada venta de contado. Genera su factura cuando la necesites."
+        subtitulo="Lo que entró, lo que salió a crédito y lo que se cobró."
       >
-        {d?.resumen && (
-          <div className="acciones">
-            <Link className="boton" href="/facturacion/nueva">
-              <Plus size={17} /> Registrar venta
-            </Link>
-            <Link className="boton secundario" href="/clientes">
-              Clientes a crédito →
-            </Link>
-          </div>
-        )}
+        <div className="acciones">
+          <Link className="boton" href="/facturacion/nueva">
+            <Plus size={17} /> Registrar venta
+          </Link>
+        </div>
       </Cabecera>
-      {pendiente020 && (
-        <section className="aviso">
-          <strong>Activa las mejoras de operación</strong>
-          <p>
-            Aplica una vez el{" "}
-            <a href="https://github.com/samerbilalsangronis-netizen/ALEXMAR/blob/main/supabase/migrations/20261126002000_operacion_simplificada.sql">
-              SQL 020
-            </a>{" "}
-            en Supabase después de 019. Mientras tanto se muestra tu listado
-            anterior completo. No repitas la importación.
-          </p>
-        </section>
+
+      {p.guardado && (
+        <p role="status" className="exito">
+          Venta registrada.
+        </p>
       )}
-      {!d?.resumen ? (
-        <section className="aviso">
-          <h2>Actualiza la facturación</h2>
-          <p>
-            Aplica una vez el{" "}
-            <a href="https://github.com/samerbilalsangronis-netizen/ALEXMAR/blob/main/supabase/migrations/20261122001100_facturacion_clientes.sql">
-              SQL 011
-            </a>{" "}
-            completo en Supabase, después del SQL 006. No repitas la
-            importación.
-          </p>
+      <section className="ventas-barra">
+        <div className="ventas-dia">
+          <Link
+            href={enlace({ f: mover(vista, rango.fecha, -1) })}
+            aria-label="Periodo anterior"
+          >
+            <ChevronLeft size={20} />
+          </Link>
+          <strong>{titulo(vista, rango.desde, rango.hasta, hoy)}</strong>
+          <Link
+            href={enlace({ f: mover(vista, rango.fecha, 1) })}
+            aria-label="Periodo siguiente"
+          >
+            <ChevronRight size={20} />
+          </Link>
+        </div>
+        <nav className="ventas-segmentos" aria-label="Periodo">
+          {VISTAS.map((x) => (
+            <Link
+              key={x.id}
+              href={enlace({ v: x.id })}
+              aria-current={x.id === vista ? "page" : undefined}
+              title={x.nombre}
+            >
+              {x.letra}
+            </Link>
+          ))}
+        </nav>
+        <nav className="ventas-segmentos" aria-label="Tienda">
+          {[...TIENDAS.map((t) => [t.id, t.nombre]), ["todas", "Las dos"]].map(
+            ([id, nombre]) => (
+              <Link
+                key={id}
+                href={enlace({ t: id })}
+                aria-current={id === filtroTienda ? "page" : undefined}
+              >
+                {nombre}
+              </Link>
+            ),
+          )}
+        </nav>
+        {!esHoy && (
+          <Link className="ventas-hoy" href={enlace({ f: hoy })}>
+            Ir a hoy
+          </Link>
+        )}
+      </section>
+
+      <FormularioVivo className="ventas-buscar">
+        <input type="hidden" name="v" value={vista} />
+        <input type="hidden" name="f" value={rango.fecha} />
+        <input type="hidden" name="t" value={filtroTienda} />
+        <Search size={17} aria-hidden="true" />
+        <input
+          name="q"
+          defaultValue={q}
+          aria-label="Buscar en lo ya vendido"
+          placeholder="Buscar en lo ya vendido… (ej. bombillo H4)"
+          autoComplete="off"
+        />
+        {q && <Link href={enlace({ q: "" })}>Limpiar</Link>}
+      </FormularioVivo>
+
+      {d.busqueda ? (
+        <section className="panel ventas-lista">
+          <h2>
+            Ventas de “{q}”{" "}
+            <em>{d.busqueda.length} resultados · todas las fechas</em>
+          </h2>
+          {d.busqueda.length === 0 && (
+            <p className="muted">No hay ventas con ese producto o cliente.</p>
+          )}
+          {d.busqueda.map((b, i) => (
+            <Link
+              className="ventas-fila"
+              key={b.venta_id + i}
+              href={"/facturacion/" + b.venta_id}
+            >
+              <div>
+                {b.descripcion} ×{cantidad(b.cantidad)}
+                <small>
+                  {new Intl.DateTimeFormat("es-VE", {
+                    timeZone: "America/Caracas",
+                    dateStyle: "medium",
+                  }).format(new Date(b.fecha))}{" "}
+                  · {b.condicion === "credito" ? "Crédito" : "Contado"}
+                  {b.cliente ? " · " + b.cliente : ""} ·{" "}
+                  {nombreTienda(b.tienda)}
+                </small>
+              </div>
+              <div className="ventas-monto">
+                {monto(b.importe)}
+                <small>{monto(b.precio)} c/u</small>
+              </div>
+            </Link>
+          ))}
         </section>
       ) : (
         <>
-          <section className="panel factura-filtros">
-            <FormularioVivo>
-              <label>
-                Buscar factura
-                <input
-                  name="q"
-                  defaultValue={p.q}
-                  placeholder="Número, cliente, cédula / RIF o producto…"
-                />
-              </label>
-              <div className="factura-filtro-fila">
-                <label>
-                  Desde
-                  <input type="date" name="desde" defaultValue={p.desde} />
-                </label>
-                <label>
-                  Hasta
-                  <input type="date" name="hasta" defaultValue={p.hasta} />
-                </label>
-                <input type="hidden" name="estado" value={filtros.estado} />
-                <input type="hidden" name="cobro" value={filtros.cobro} />
+          <section className="ventas-indicadores">
+            <article className="ventas-entro">
+              <small>DINERO QUE ENTRÓ {queHoy.toUpperCase()}</small>
+              <strong>{monto(r.entro)}</strong>
+              <span>
+                Contado {monto(r.contado)} + abonos {monto(r.abonos)}
+              </span>
+            </article>
+            <article>
+              <small>CONTADO</small>
+              <strong>{monto(r.contado)}</strong>
+              <span>
+                {r.ventas_contado} {r.ventas_contado === 1 ? "venta" : "ventas"}
+              </span>
+            </article>
+            <article>
+              <small>ABONOS RECIBIDOS</small>
+              <strong>{monto(r.abonos)}</strong>
+              <span>
+                {r.clientes_abono}{" "}
+                {r.clientes_abono === 1 ? "cliente" : "clientes"}
+              </span>
+            </article>
+            <article className="ventas-credito">
+              <small>A CRÉDITO (NO ES INGRESO)</small>
+              <strong>{monto(r.credito)}</strong>
+              <span>
+                {r.clientes_credito}{" "}
+                {r.clientes_credito === 1 ? "cliente" : "clientes"} · ya bajó
+                del inventario
+              </span>
+            </article>
+            <article>
+              <small>PAGADO A PROVEEDORES</small>
+              <strong>{monto(r.proveedores)}</strong>
+              <span>salida de dinero</span>
+            </article>
+          </section>
 
-                <Link href="/facturacion">Limpiar</Link>
-                <span className="etiqueta">USD</span>
-              </div>
-            </FormularioVivo>
-            <nav className="factura-pestanas" aria-label="Estado de facturas">
-              {[
-                ["Activas", "vigentes", ""],
-                ["Por cobrar", "confirmada", "pendiente"],
-                ["Pagadas", "confirmada", "pagada"],
-                ["Anuladas", "anulada", ""],
-                ["Borradores", "borrador", ""],
-              ].map(([nombre, estado, cobro]) => (
-                <Link
-                  key={nombre}
-                  aria-current={activo(estado, cobro) ? "page" : undefined}
-                  href={
-                    "/facturacion?" +
-                    new URLSearchParams({ ...filtros, estado, cobro })
-                  }
-                >
-                  {nombre}
-                </Link>
+          {deLasDos && (
+            <section className="panel ventas-lista">
+              <h2>
+                Comparación por tienda <em>dinero que entró</em>
+              </h2>
+              {d.por_tienda.map((x) => (
+                <div className="ventas-fila" key={x.tienda}>
+                  <div>
+                    {nombreTienda(x.tienda)}
+                    <small>A crédito: {monto(x.credito)}</small>
+                  </div>
+                  <div className="ventas-monto ventas-verde">
+                    {monto(x.entro)}
+                  </div>
+                </div>
               ))}
-            </nav>
+            </section>
+          )}
+
+          <section className="panel ventas-lista">
+            <h2>
+              Vendido de contado <em>{monto(r.contado)}</em>
+            </h2>
+            {d.contado.length === 0 && (
+              <p className="muted">Sin ventas de contado {queHoy}.</p>
+            )}
+            {d.contado.map((v) => (
+              <Link
+                className="ventas-fila"
+                key={v.id}
+                href={"/facturacion/" + v.id}
+              >
+                <div>
+                  {v.productos || "Venta"}
+                  <small>
+                    {cuando(v.fecha, vista)}
+                    {v.metodo ? " · " + v.metodo : ""}
+                    {v.cliente ? " · " + v.cliente : ""}
+                    {etiquetaTienda(v.tienda)}
+                  </small>
+                </div>
+                <div className="ventas-monto">{monto(v.total)}</div>
+              </Link>
+            ))}
+            {r.ventas_contado > d.contado.length && (
+              <p className="muted">
+                Se muestran las {d.contado.length} más recientes de{" "}
+                {r.ventas_contado}.
+              </p>
+            )}
           </section>
-          <section className="indicadores factura-indicadores">
-            <article>
-              <small>VENDIDO USD</small>
-              <strong>{monto(d.resumen.facturado)}</strong>
-              <span>{d.resumen.emitidas} ventas registradas</span>
-            </article>
-            <article>
-              <small>COBRADO USD</small>
-              <strong>{monto(d.resumen.cobrado)}</strong>
-              <span>Pagos de estas facturas</span>
-            </article>
-            <article>
-              <small>POR COBRAR USD</small>
-              <strong>{monto(d.resumen.pendiente)}</strong>
-              <span>Saldo de estas facturas</span>
-            </article>
+
+          <section className="panel ventas-lista">
+            <h2>
+              Salió a crédito <em>{monto(r.credito)}</em>
+            </h2>
+            {d.credito.length === 0 && (
+              <p className="muted">Nada salió a crédito {queHoy}.</p>
+            )}
+            {d.credito.map((v) => (
+              <Link
+                className="ventas-fila"
+                key={v.id}
+                href={"/facturacion/" + v.id}
+              >
+                <div>
+                  <strong>{v.cliente}</strong>
+                  <small>
+                    {v.productos}
+                    {vista !== "d" ? " · " + cuando(v.fecha, vista) : ""}
+                    {Number(v.pagado) > 0
+                      ? " · pagó " + monto(v.pagado) + " al llevar"
+                      : ""}
+                    {etiquetaTienda(v.tienda)}
+                  </small>
+                </div>
+                <div className="ventas-monto ventas-azul">
+                  {monto(v.total)}
+                  <small>debe hoy {monto(v.debe)}</small>
+                </div>
+              </Link>
+            ))}
           </section>
-          <section className="panel factura-listado">
-            <TablaFacturas d={d} puedeAnular={perfil.rol === "administrador"} />
-            <Paginacion {...d} ruta="/facturacion" parametros={filtros} />
+
+          <section className="panel ventas-lista">
+            <h2>
+              Abonos recibidos <em>{monto(r.abonos)}</em>
+            </h2>
+            {d.abonos.length === 0 && (
+              <p className="muted">No se recibieron abonos {queHoy}.</p>
+            )}
+            {d.abonos.map((a, i) => (
+              <div className="ventas-fila" key={i}>
+                <div>
+                  <strong>{a.cliente || "Cliente"}</strong>
+                  <small>
+                    {vista !== "d" ? cuando(a.fecha, vista) + " · " : ""}
+                    {a.metodo}
+                    {Number(a.monto) < 0 ? " · corrección" : ""}
+                    {etiquetaTienda(a.tienda)}
+                  </small>
+                </div>
+                <div className="ventas-monto ventas-verde">
+                  {monto(a.monto)}
+                  <small>le resta {monto(a.debe)}</small>
+                </div>
+              </div>
+            ))}
           </section>
-          <p className="muted">
-            Los totales incluyen todas las páginas de la consulta. Borradores y
-            anuladas no suman. Las cuentas a crédito se consultan en cada
-            cliente.
-          </p>
+
+          {d.proveedores.length > 0 && (
+            <section className="panel ventas-lista">
+              <h2>
+                Pagado a proveedores <em>{monto(r.proveedores)}</em>
+              </h2>
+              {d.proveedores.map((x, i) => (
+                <div className="ventas-fila" key={i}>
+                  <div>
+                    <strong>{x.proveedor}</strong>
+                    <small>
+                      {vista !== "d" ? cuando(x.fecha, vista) + " · " : ""}
+                      {x.metodo}
+                      {etiquetaTienda(x.tienda)}
+                    </small>
+                  </div>
+                  <div className="ventas-monto">− {monto(x.monto)}</div>
+                </div>
+              ))}
+            </section>
+          )}
+
+          <section className="panel ventas-lista">
+            <h2>Cuadre de caja</h2>
+            {d.metodos.length === 0 && (
+              <p className="muted">Sin movimientos de dinero {queHoy}.</p>
+            )}
+            {d.metodos.map((m) => (
+              <div className="ventas-fila" key={m.metodo}>
+                <div>{m.metodo}</div>
+                <div className="ventas-monto">
+                  {monto(Number(m.entro) - Number(m.salio))}
+                  {Number(m.salio) > 0 && (
+                    <small>
+                      entró {monto(m.entro)} · salió {monto(m.salio)}
+                    </small>
+                  )}
+                </div>
+              </div>
+            ))}
+            <div className="ventas-fila ventas-total">
+              <div>Queda en caja</div>
+              <div className="ventas-monto">{monto(r.queda)}</div>
+            </div>
+            <p className="muted">
+              Por cobrar a todos los clientes hoy:{" "}
+              <strong>{monto(r.por_cobrar)}</strong>
+            </p>
+          </section>
         </>
       )}
     </>
