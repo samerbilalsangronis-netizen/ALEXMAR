@@ -1,0 +1,380 @@
+/* Estilo compacto (2026-12-11, propuesta B elegida por el propietario).
+   Menos espacio vacío y líneas más visibles en el tema claro.
+   Va al final para ajustar a todos los archivos anteriores sin tocarlos. */
+:root:not([data-tema="oscuro"]) {
+  --fondo: #e6e9ee;
+  --elevado: #f1f3f6;
+  --tinta: #141b25;
+  --gris: #434d5a;
+  --borde: #aab3bf;
+  --sombra: 0 1px 2px #18212a14;
+}
+:root[data-tema="oscuro"] {
+  --borde: #4a5869;
+}
+body {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Botones y campos */
+button,
+.boton {
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 6px;
+}
+.icono {
+  min-width: 34px;
+  padding: 6px;
+}
+input,
+select,
+textarea {
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 5px;
+}
+textarea {
+  min-height: 70px;
+}
+label {
+  gap: 4px;
+}
+summary {
+  min-height: 34px;
+}
+details[open] > summary {
+  margin-bottom: 10px;
+}
+fieldset {
+  padding: 10px 12px;
+}
+
+/* Títulos y cabecera de cada pantalla */
+h1 {
+  font-size: clamp(22px, 2vw, 28px);
+  letter-spacing: -0.8px;
+  margin-bottom: 2px;
+}
+h2 {
+  font-size: 18px;
+  margin-bottom: 10px;
+}
+h3 {
+  font-size: 15px;
+}
+.cabecera {
+  margin-bottom: 12px;
+  gap: 8px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.cabecera > :first-child {
+  flex: 1 1 320px;
+}
+.cabecera .etiqueta {
+  margin-bottom: 2px;
+}
+.franja {
+  min-height: 46px;
+  padding: 6px 28px;
+}
+.contenido main {
+  padding: 12px 28px 40px;
+}
+
+/* Paneles, indicadores y separadores */
+.panel,
+.producto,
+.indicadores article {
+  border-radius: 6px;
+}
+.panel {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.panel .titulo-seccion {
+  margin-bottom: 10px;
+}
+.titulo-seccion {
+  margin: 12px 0 8px;
+}
+.indicadores {
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.indicadores article {
+  padding: 8px 12px;
+  gap: 4px;
+  border-left: 3px solid var(--acento);
+}
+.indicadores strong {
+  font-size: clamp(20px, 1.8vw, 26px);
+}
+.accesos-rapidos {
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.accesos-rapidos a {
+  padding: 12px 14px;
+  gap: 4px;
+  border-radius: 6px;
+}
+.rejilla-analitica,
+.rendimiento-graficos {
+  gap: 10px;
+}
+.rendimiento-graficos .panel {
+  padding: 12px 14px;
+  border-radius: 6px;
+}
+.rendimiento-graficos h2 {
+  font-size: 16px;
+}
+.grafico-ventas-lectura {
+  min-height: 0;
+}
+.grafico-ventas-barras {
+  height: 140px;
+}
+.grafico-ventas-columna {
+  height: 100px;
+}
+.columnas {
+  min-height: 160px;
+}
+.columna-pista {
+  height: 110px;
+}
+.ranking li {
+  padding: 6px 0;
+}
+.cobertura dl > div {
+  padding: 6px 0;
+}
+.formulario {
+  gap: 10px;
+  margin-top: 10px;
+}
+.filtros {
+  gap: 10px;
+}
+.aviso,
+.exito {
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+
+/* Tablas: encabezado marcado y filas alternas */
+th,
+td {
+  padding: 7px 10px;
+}
+th {
+  background: var(--elevado);
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: var(--gris);
+}
+tbody tr:nth-child(even) > td {
+  background: var(--elevado);
+}
+
+/* Catálogo de inventario */
+.productos {
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+.producto {
+  padding: 10px 12px;
+}
+.producto-superior {
+  margin-bottom: 6px;
+}
+.producto h3 {
+  margin-bottom: 2px;
+  font-size: 14px;
+}
+.compatibilidad {
+  margin-bottom: 4px;
+}
+.producto-precio {
+  padding-top: 6px;
+}
+.producto-precio strong {
+  font-size: 17px;
+}
+.producto-pie {
+  margin-top: 8px;
+  padding-top: 6px;
+}
+.estado {
+  padding: 2px 7px;
+}
+.barra-catalogo {
+  padding: 10px 12px;
+}
+.menu-barra > summary {
+  min-height: 34px;
+}
+.aviso-imagenes {
+  margin: -4px 0 10px;
+}
+.aviso-imagenes a {
+  min-height: 30px;
+}
+
+/* Menú lateral (computadora) */
+@media (min-width: 701px) {
+  .barra {
+    width: 184px;
+    padding: 14px 10px;
+  }
+  .contenido {
+    margin-left: 184px;
+    width: calc(100% - 184px);
+  }
+  .logotipo {
+    width: 88px;
+  }
+  .logotipo .marca-imagen {
+    max-height: 80px;
+  }
+  .logotipo small {
+    margin-top: 4px;
+  }
+  .separador {
+    margin: 12px 0;
+  }
+  .barra nav {
+    gap: 2px;
+    margin: 6px 0 14px;
+  }
+  .barra nav a {
+    min-height: 32px;
+    padding: 5px 10px;
+  }
+}
+@media (max-width: 1200px) {
+  .contenido main {
+    padding: 12px 18px 36px;
+  }
+}
+
+/* Teléfono */
+@media (max-width: 700px) {
+  .barra {
+    padding: 6px 10px;
+    gap: 4px;
+    grid-template-columns: 52px 1fr;
+  }
+  .logotipo {
+    width: 48px;
+  }
+  .logotipo .marca-imagen {
+    max-height: 44px;
+  }
+  .barra nav {
+    padding: 2px 0;
+  }
+  .barra nav a {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .contenido main {
+    padding: 12px 12px 32px;
+  }
+  .franja {
+    padding: 6px 12px;
+    min-height: 0;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .franja > .etiqueta {
+    display: none;
+  }
+  .franja .acciones {
+    margin-left: auto;
+  }
+  .cabecera {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .cabecera > :first-child {
+    flex: 1 1 100%;
+  }
+  .cabecera h1 {
+    font-size: 24px;
+  }
+  .cabecera .boton {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .panel {
+    padding: 10px;
+  }
+  .productos {
+    grid-template-columns: 1fr 1fr;
+  }
+  .aviso-imagenes {
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+  .aviso-imagenes span {
+    display: none;
+  }
+}
+
+/* Ajustes de pantallas que tenían alturas propias */
+.plegable-cabecera button,
+.selector-grupos a,
+.filtros-activos a,
+.filtro-activo,
+.linea-editor input,
+.linea-editor button,
+.chips a,
+.ruta-vehiculo a,
+.subir-foto .boton,
+.factura-segmentos span,
+.factura-rapida .factura-quitar,
+.factura-pestanas a,
+.portales-acceso a,
+.nota-barra button,
+.nota-barra select,
+.nota-stickers summary,
+.rapida-tipo button,
+.tema,
+.barra-catalogo .busqueda input,
+button.boton-icono,
+.boton-icono {
+  min-height: 34px;
+}
+.linea-editor input,
+.linea-editor button,
+.rapida-tipo button {
+  padding: 5px 8px;
+}
+.linea-editor {
+  padding: 8px 0;
+}
+.factura-sugerencias button[role="option"] {
+  min-height: 38px;
+  padding: 6px 10px;
+}
+.tabla-rapida {
+  margin-block: 10px;
+}
+.tabla-rapida td {
+  padding: 4px 6px;
+}
+.tabla-rapida td:first-child {
+  vertical-align: middle;
+}
+.opcion-visual {
+  min-height: 40px;
+}
