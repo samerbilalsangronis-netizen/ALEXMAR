@@ -1,0 +1,69 @@
+/* Estados y consultas guardadas compartidas. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.chips a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--borde);
+  background: var(--elevado);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.chips a:hover {
+  color: var(--acento);
+  border-color: var(--acento);
+}
+.estado.verde {
+  color: var(--verde);
+  background: var(--verde-fondo);
+}
+.estado.ambar,
+.ambar {
+  color: var(--acento);
+}
+.estado.ambar {
+  background: var(--acento-suave);
+}
+.estado.rojo {
+  color: var(--rojo);
+}
+.columna {
+  min-width: 72px;
+}
+.columna small {
+  font-size: 10px;
+}
+@media (max-width: 700px) {
+  .indicadores:not(.indicadores-ventas) strong {
+    font-size: 21px;
+    letter-spacing: -0.7px;
+  }
+  .indicadores-ventas strong {
+    font-size: clamp(20px, 5.4vw, 27px);
+  }
+}
+
+.ruta-vehiculo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 20px;
+  font-size: 12px;
+}
+.ruta-vehiculo a {
+  color: var(--acento);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.ruta-vehiculo a:hover {
+  text-decoration: underline;
+}
+

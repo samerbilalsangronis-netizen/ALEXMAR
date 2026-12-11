@@ -1,0 +1,159 @@
+/* Facturación: selección a la izquierda, documento a la derecha. */
+.flujo-factura {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr);
+  gap: 22px;
+  align-items: start;
+}
+.pasos-factura {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+.pasos-factura > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--gris);
+  padding: 10px 14px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: var(--superficie);
+}
+.pasos-factura > .completo {
+  background: var(--verde-fondo);
+  color: var(--verde);
+  border-color: var(--verde);
+}
+.seleccion-factura {
+  min-width: 0;
+}
+.documento-factura {
+  min-width: 0;
+}
+.editor-factura {
+  margin: 0;
+  padding: 24px;
+}
+.editor-factura legend {
+  font-size: 21px;
+  font-weight: 750;
+  letter-spacing: -0.6px;
+}
+.busqueda-factura {
+  margin-top: 12px;
+}
+.resultados-venta {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 16px 0;
+}
+.resultado-venta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  white-space: normal;
+  padding: 14px 16px;
+  width: 100%;
+  border-radius: 10px;
+}
+.resultado-venta strong {
+  font-size: 13px;
+}
+.resultado-venta small {
+  font-size: 11px;
+  color: var(--gris);
+}
+.resultado-venta span {
+  color: var(--acento);
+  font-size: 11px;
+  margin-top: 5px;
+}
+.linea-editor {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 2fr) minmax(65px, 0.8fr) minmax(80px, 1fr)
+    auto;
+  gap: 10px;
+  align-items: end;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--borde);
+}
+.linea-editor input {
+  font-size: 12px;
+  padding: 10px;
+  min-height: 44px;
+}
+.linea-editor label {
+  font-size: 10px;
+}
+.linea-editor button {
+  font-size: 11px;
+  padding: 10px;
+  min-height: 44px;
+}
+.atajos-pago {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 24px 0 0;
+}
+.atajos-pago > span {
+  font-size: 12px;
+  font-weight: 650;
+  margin-right: 5px;
+}
+.atajos-pago button {
+  font-size: 11px;
+  padding: 9px 12px;
+}
+.editor-factura .formulario {
+  gap: 16px;
+}
+.editor-factura .formulario input,
+.editor-factura .formulario select {
+  font-size: 12px;
+}
+.total-factura {
+  background: var(--elevado);
+  border-radius: 12px;
+  padding: 24px;
+  margin: 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+.total-factura > span {
+  font-size: 12px;
+  color: var(--gris);
+}
+.total-factura strong {
+  font-size: 34px;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.total-factura small {
+  color: var(--gris);
+  font-size: 10px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  text-align: right;
+}
+.guardar-factura {
+  width: 100%;
+}
+.editor-factura > p.muted:last-child {
+  font-size: 11px;
+  margin-top: 16px;
+}
+.editor-factura .checkbox {
+  font-size: 11px;
+}

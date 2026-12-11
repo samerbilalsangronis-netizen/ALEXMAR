@@ -7,6 +7,10 @@ import { join, resolve } from "node:path";
 const repo = resolve(import.meta.dirname, "..");
 await mkdir(join(repo, "test-results"), { recursive: true });
 const dir = await mkdtemp(join(repo, "test-results/redisenio-"));
+// Estilos por pantalla que importa globals.css.
+await cp(join(repo, "src/app/estilos"), join(dir, "app/estilos"), {
+  recursive: true,
+});
 await writeFile(join(dir, "package.json"), "{}");
 await writeFile(
   join(dir, "tsconfig.json"),
@@ -146,12 +150,14 @@ try {
     await new Promise((r) => setTimeout(r, 250));
   }
   browser = await chromium.launch({
-    executablePath: "/usr/bin/chromium",
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
     headless: true,
     args: ["--no-sandbox"],
   });
   const page = await browser.newPage();
-  await page.context().addCookies([{ name: "alexmar_tienda", value: "tovar", url: base }]);
+  await page
+    .context()
+    .addCookies([{ name: "alexmar_tienda", value: "tovar", url: base }]);
   const errores = [];
   page.on("console", (m) => {
     if (

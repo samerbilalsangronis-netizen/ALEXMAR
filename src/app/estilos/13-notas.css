@@ -1,0 +1,232 @@
+/* Hojas de notas: tinta sobre papel legible en ambos temas. */
+.cuaderno-nota {
+  max-width: 1000px;
+  margin-inline: auto;
+}
+.nota-cabecera,
+.nota-barra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.nota-cabecera {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.nota-controles {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.nota-barra {
+  padding: 16px;
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  background: var(--superficie);
+}
+.nota-barra button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px;
+}
+.nota-barra label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.nota-barra select {
+  min-height: 44px;
+}
+.nota-stickers {
+  margin-block: 16px;
+}
+.nota-stickers summary {
+  min-height: 44px;
+  display: list-item;
+  padding-block: 10px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.nota-stickers .acciones {
+  padding-block: 12px;
+}
+.nota-stickers button span {
+  font-size: 24px;
+}
+.nota-ayuda {
+  font-size: 14px;
+}
+.nota-papel,
+.nota-texto {
+  background: #fffef8;
+  color: #172b3a;
+}
+.nota-papel {
+  color-scheme: light;
+  border: 1px solid #dad8cd;
+  border-radius: 16px;
+  padding: clamp(20px, 4vw, 48px);
+  margin-block: 20px;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 5%);
+}
+.nota-papel input.nota-titulo {
+  background: transparent;
+  color: #172b3a;
+  border: 0;
+  border-bottom: 1px solid #d9d6c8;
+  border-radius: 0;
+  padding: 12px 0 20px;
+  margin-bottom: 20px;
+  font-size: clamp(24px, 4vw, 34px);
+  font-weight: 700;
+  width: 100%;
+}
+.nota-hoja {
+  min-height: 420px;
+  outline-offset: 8px;
+  font-size: 18px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.nota-hoja:empty::before {
+  content: "Escribe aquí…";
+  color: #687782;
+  pointer-events: none;
+}
+.nota-texto {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  padding: 20px;
+  border: 1px solid #e8e3cf;
+  border-radius: 12px;
+}
+.notas-listado .nota-texto {
+  max-height: 260px;
+  overflow: auto;
+  margin-bottom: 20px;
+}
+.notas-listado .nota {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .nota-cabecera {
+    gap: 10px;
+  }
+  .nota-cabecera .muted {
+    order: 3;
+    width: 100%;
+  }
+  .nota-barra {
+    gap: 8px;
+    padding: 12px;
+  }
+  .nota-barra label {
+    flex: 1;
+    min-width: 115px;
+  }
+  .nota-hoja {
+    min-height: 360px;
+  }
+}
+
+.venta-rapida > fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.tabla-rapida {
+  overflow: auto;
+  max-height: 740px;
+  margin-block: 18px;
+}
+.tabla-rapida table {
+  min-width: 850px;
+}
+.tabla-rapida th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--elevado);
+}
+.tabla-rapida td {
+  vertical-align: top;
+  padding: 8px;
+}
+.tabla-rapida input[data-col="0"] {
+  width: 95px;
+}
+.tabla-rapida input[data-col="2"] {
+  width: 125px;
+}
+.tabla-rapida td:nth-child(3) {
+  min-width: 310px;
+}
+.rapida-producto {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto;
+  gap: 6px;
+}
+.rapida-producto > input {
+  grid-column: 1;
+  grid-row: 1;
+}
+.rapida-tipo {
+  grid-column: 2;
+  grid-row: 1;
+}
+.rapida-tipo button {
+  background: var(--elevado);
+  color: var(--tinta);
+  border: 1px solid var(--borde);
+  padding: 8px;
+  font-size: 11px;
+  min-height: 44px;
+}
+.rapida-tipo small {
+  display: block;
+  max-width: 90px;
+}
+
+.rapida-sugerencias {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  max-height: 230px;
+  overflow: auto;
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  border-radius: 10px;
+  margin-top: 4px;
+  padding: 8px;
+}
+.rapida-sugerencias button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 8px;
+  color: var(--tinta);
+  background: var(--superficie);
+  border: 0;
+}
+.rapida-sugerencias button:hover,
+.rapida-sugerencias button[aria-selected="true"] {
+  background: var(--acento-suave);
+}
+.rapida-tipo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.rapida-tipo small {
+  color: var(--gris);
+}
+.rapida-total {
+  display: block;
+  font-size: 30px;
+}
+
