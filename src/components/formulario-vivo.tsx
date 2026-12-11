@@ -1,11 +1,16 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-/** GET filters, including inputs associated through form=id. Never use on write forms. */
+/**
+ * GET filters, including inputs associated through form=id. Never use on write forms.
+ * soloLista: campos (p. ej. "q") cuyo cambio solo actualiza la URL sin volver a armar
+ * la pantalla en el servidor; la lista de la página se encarga de buscar.
+ */
 export function FormularioVivo({
   children,
+  soloLista = [],
   ...props
-}: React.ComponentProps<"form">) {
+}: React.ComponentProps<"form"> & { soloLista?: string[] }) {
   const ref = useRef<HTMLFormElement>(null),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const router = useRouter(),
@@ -13,7 +18,9 @@ export function FormularioVivo({
     search = useSearchParams();
   const [pending, transition] = useTransition(),
     [typing, setTyping] = useState(false);
-  const latest = useRef(search.toString());
+  const latest = useRef(search.toString()),
+    campos = useRef(soloLista);
+  campos.current = soloLista;
   latest.current = search.toString();
   useEffect(() => {
     function update(e: Event) {
@@ -39,7 +46,19 @@ export function FormularioVivo({
               params.append(key, value);
           });
           setTyping(false);
-          if (params.toString() !== latest.current)
+          if (params.toString() === latest.current) return;
+          const sinLista = (q: URLSearchParams) => {
+            const r = new URLSearchParams(q);
+            for (const k of [...campos.current, "pagina"]) r.delete(k);
+            r.sort();
+            return r.toString();
+          };
+          if (
+            campos.current.includes(target.name) &&
+            sinLista(params) === sinLista(new URLSearchParams(latest.current))
+          )
+            window.history.replaceState(null, "", path + "?" + params);
+          else
             transition(() =>
               router.replace(path + "?" + params, { scroll: false }),
             );

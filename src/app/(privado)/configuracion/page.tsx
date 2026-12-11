@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sesion } from "@/lib/supabase";
 import { CrearPersonal } from "@/components/crear-personal";
@@ -333,6 +334,14 @@ export default async function Configuracion({
           </section>
         </>
       )}
+      <section className="panel" id="importar">
+        <h2>Importar archivos</h2>
+        <p className="muted">
+          Herramienta de la mudanza desde la aplicación anterior. Ya no hace
+          falta en el día a día; queda aquí por si se necesita otra vez.
+        </p>
+        <Link href="/migracion">Abrir Importar archivos →</Link>
+      </section>
     </>
   );
 }

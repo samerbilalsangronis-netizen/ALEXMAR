@@ -1,5 +1,9 @@
 # HANDOFF · ALEXMAR
 
+## Menú sin «Importar archivos» y buscador del inventario solo con la lista · 2026-12-11
+
+Pedido del propietario tras la revisión general: retirar «Importar archivos» del menú (ya no se usa a diario) y dejarlo como enlace al final de Configuración (la ruta /migracion sigue existiendo); también se quitó del panel «Todo a un paso». Inventario: al escribir en el buscador ya no se vuelve a armar la pantalla en el servidor. `FormularioVivo` acepta `soloLista` (aquí `["q"]`): si solo cambió ese campo, actualiza la URL con `history.replaceState`; `ResultadosInventario` (cliente) pide `GET /api/inventario/productos` (solo administrador, verificación en paralelo, filtros en `lib/lista-inventario.ts`), muestra la lista al momento y luego hace `router.refresh()` en segundo plano para poner al día menús, conteos, chips y enlaces sin parpadeo. Cualquier otro filtro sigue navegando como antes. Prueba: `tests/catalogo.browser.mjs` (comprueba que se usa la API y que los enlaces conservan la búsqueda). Sin SQL.
+
 ## Productos repetidos y papelera · 2026-12-10
 
 Pedido: «siento que tengo productos repetidos… revisa el inventario, busca similitudes y dame la opción de eliminar productos». Se ofreció también unir existencias; el propietario eligió **solo papelera** (sin mover stock entre productos). Sin acceso a los datos reales: se construyó la herramienta, no se revisó su inventario desde desarrollo.
