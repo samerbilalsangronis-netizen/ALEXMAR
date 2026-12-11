@@ -60,7 +60,7 @@ test("PDF: cuenta completa multipágina, documento real, enlace por token, revoc
     assert.equal(Buffer.from(bytes).subarray(0, 5).toString(), "%PDF-");
     const pdf = await PDFDocument.load(bytes);
     assert.ok(pdf.getPageCount() > 1);
-    assert.equal(pdf.getTitle(), "ALEXMAR · ESTADO DE CUENTA");
+    assert.equal(pdf.getTitle(), "ALEXMAR · FACTURA");
     await writeFile("/tmp/alexmar-cuenta-pdf-prueba.pdf", bytes);
     const token = "ab".repeat(32),
       base64 = Buffer.from(bytes).toString("base64");

@@ -6,8 +6,8 @@ import { sesion } from "@/lib/supabase";
 import { Cabecera } from "@/components/comunes";
 import { EditorVentaRapida } from "@/components/editor-venta-rapida";
 import { ActivarRapida } from "@/components/activar-rapida";
-import { EditorVenta } from "@/components/editor-venta";
-import type { Venta } from "@/lib/ventas";
+import { cookies } from "next/headers";
+import { COOKIE_TIENDA, nombreTienda, tiendaDeCookie } from "@/lib/tiendas";
 export default async function Nueva({
   searchParams,
 }: {
@@ -22,21 +22,12 @@ export default async function Nueva({
     throw new Error(pendiente.message);
   if (!config || config.version !== 11) return <ActivarFacturacion />;
   const p = await searchParams;
-  if (!config.version_rapida && !p.editar) return <ActivarRapida />;
-  let inicial: Venta | null = null;
-  if (p.editar) {
-    if (!/^[a-f0-9-]{36}$/i.test(p.editar)) notFound();
-    const { data, error } = await db.rpc("ficha_venta", { p_id: p.editar });
-    if (error) throw new Error(error.message);
-    if (!data || data.estado !== "borrador") notFound();
-    inicial = data;
-  }
-  const [clientes, productos] = await Promise.all([
-    db.rpc("buscar_clientes", { p: { pagina: 1, estado: "activos" } }),
-    db.rpc("buscar_productos", { p: { pagina: 1, estado: "activos" } }),
-  ]);
-  if (clientes.error || productos.error)
-    throw new Error(clientes.error?.message || productos.error?.message);
+  const tienda = tiendaDeCookie((await cookies()).get(COOKIE_TIENDA)?.value);
+  if (!config.version_rapida) return <ActivarRapida />;
+  const productos = await db.rpc("buscar_productos", {
+    p: { pagina: 1, estado: "activos" },
+  });
+  if (productos.error) throw new Error(productos.error.message);
   const seleccion = {
     filas: productos.data.filas.map(
       (r: {
@@ -74,38 +65,17 @@ export default async function Nueva({
     <>
       <Link href="/facturacion">← Ventas</Link>
       <Cabecera
-        titulo={inicial ? "Editar borrador" : "Registrar venta"}
+        titulo="Registrar venta"
         subtitulo={
-          inicial
-            ? "Borrador existente · USD"
-            : "Contado · 15 filas rápidas · USD"
+          "Contado o crédito · se descuenta del inventario de " +
+          nombreTienda(tienda)
         }
       />
-      {!inicial ? (
-        <EditorVentaRapida
-          clave={randomUUID()}
-          productos={seleccion.filas}
-          productoInicial={productoInicial}
-        />
-      ) : (
-        <EditorVenta
-          clave={inicial?.id || randomUUID()}
-          administrador={perfil.rol === "administrador"}
-          inicial={inicial}
-          descontarStock={config.descontar_stock ?? true}
-          clientes={{
-            filas: clientes.data.filas.map(
-              (r: { id: string; nombre: string; documento?: string }) => ({
-                id: r.id,
-                nombre: r.nombre,
-                documento: r.documento,
-              }),
-            ),
-            paginas: clientes.data.paginas,
-          }}
-          productos={seleccion}
-        />
-      )}
+      <EditorVentaRapida
+        clave={randomUUID()}
+        productos={seleccion.filas}
+        productoInicial={productoInicial}
+      />
     </>
   );
 }

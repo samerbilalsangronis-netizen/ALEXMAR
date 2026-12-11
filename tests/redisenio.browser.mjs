@@ -151,6 +151,7 @@ try {
     args: ["--no-sandbox"],
   });
   const page = await browser.newPage();
+  await page.context().addCookies([{ name: "alexmar_tienda", value: "tovar", url: base }]);
   const errores = [];
   page.on("console", (m) => {
     if (

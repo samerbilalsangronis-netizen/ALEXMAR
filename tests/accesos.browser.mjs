@@ -221,6 +221,7 @@ try {
       acceso: "administrativo",
     },
   });
+  await contexto.addCookies([{ name: "alexmar_tienda", value: "tovar", url: base }]);
   expect(denegado.status()).toBe(403);
   await empleado.screenshot({
     path: "/tmp/alexmar-acceso-general.png",
@@ -285,6 +286,7 @@ try {
       name: "Crear usuario de personal",
     }),
   });
+  await adminContext.addCookies([{ name: "alexmar_tienda", value: "tovar", url: base }]);
   await crear
     .getByLabel("Nombre completo", { exact: true })
     .fill("Persona de prueba");

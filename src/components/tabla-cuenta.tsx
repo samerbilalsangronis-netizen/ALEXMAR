@@ -1,8 +1,14 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import DecimalBase from "decimal.js";
+import { Pencil } from "lucide-react";
+import { LapizAbono } from "./lapiz-abono";
 import { monto, fecha } from "@/lib/formatos";
-import { type FacturaCuenta, agruparPorSeccion } from "@/lib/lineas-cuenta";
+import {
+  type FacturaCuenta,
+  agruparPorSeccion,
+  descripcionHoja,
+} from "@/lib/lineas-cuenta";
 
 const Decimal = DecimalBase.clone({ precision: 128 });
 
@@ -22,7 +28,8 @@ const cantidadCorta = (q: string) =>
 
 /**
  * Hoja del cliente como una sola cuenta: cada producto es una fila con su
- * fecha y saldo acumulado, y cada abono es una fila en verde.
+ * fecha y saldo acumulado, y cada abono es una fila en verde. Al pasar el mouse
+ * por una fila editable aparece un lápiz para corregirla.
  */
 export function TablaCuenta({
   filas,
@@ -30,7 +37,9 @@ export function TablaCuenta({
   moneda,
   ruta,
   editable,
+  clienteId,
 }: {
+  clienteId?: string;
   filas: FilaCuenta[];
   facturas: FacturaCuenta[];
   moneda: string;
@@ -83,21 +92,23 @@ export function TablaCuenta({
                       saldo = saldo.plus(l.importe);
                       const primera = l.id === f.lineas[0].id;
                       return (
-                        <tr key={l.id}>
+                        <tr key={l.id} className="fila-editable">
                           <td>{fecha(m.fecha)}</td>
                           <td>
                             {l.descripcion}
                             {primera && f.estado === "anulada" && (
                               <small className="muted"> · Anulada</small>
                             )}
-                            {primera && editable && f.editable && (
+                            {editable && f.editable && (
                               <Link
-                                className="enlace-editar"
+                                className="lapiz-fila"
+                                aria-label={"Editar " + l.descripcion}
+                                title="Editar"
                                 href={
                                   ruta + "?editar=" + m.id + "#editar-factura"
                                 }
                               >
-                                Editar
+                                <Pencil size={14} aria-hidden="true" />
                               </Link>
                             )}
                           </td>
@@ -133,9 +144,17 @@ export function TablaCuenta({
           }
           const abono = m.tipo === "ABONO";
           return (
-            <tr key={m.id} className={abono ? "fila-abono" : undefined}>
+            <tr
+              key={m.id}
+              className={abono ? "fila-abono fila-editable" : undefined}
+            >
               <td>{fecha(m.fecha)}</td>
-              <td>{m.descripcion}</td>
+              <td>
+                {descripcionHoja(m.descripcion)}
+                {abono && editable && clienteId && (
+                  <LapizAbono clienteId={clienteId} filaId={m.id} />
+                )}
+              </td>
               <td>{m.cantidad && m.cantidad !== "null" ? m.cantidad : "—"}</td>
               <td>
                 {m.precio_unitario && m.precio_unitario !== "null"

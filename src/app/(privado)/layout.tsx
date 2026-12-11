@@ -7,12 +7,16 @@ import { Marca } from "@/components/marca";
 import { Navegacion } from "@/components/navegacion";
 import { sesion } from "@/lib/supabase";
 import { salir } from "@/app/actions";
+import { cookies } from "next/headers";
+import { SelectorTienda } from "@/components/selector-tienda";
+import { COOKIE_TIENDA, tiendaDeCookie } from "@/lib/tiendas";
 export default async function Privado({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const { perfil } = await sesion();
+  const tienda = tiendaDeCookie((await cookies()).get(COOKIE_TIENDA)?.value);
   return (
     <div className="estructura">
       {perfil.version_accesos === 13 && (
@@ -57,6 +61,7 @@ export default async function Privado({
         <div className="franja no-imprimir">
           <span className="etiqueta">ALEXMAR · GESTIÓN</span>
           <div className="acciones">
+            <SelectorTienda actual={tienda} />
             <span className="moneda-global">USD · Caracas</span>
             <Tema />
           </div>

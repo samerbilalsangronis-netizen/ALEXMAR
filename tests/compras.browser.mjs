@@ -182,6 +182,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
+  await page.context().addCookies([{ name: "alexmar_tienda", value: "tovar", url: base }]);
   const errores = [];
   page.on("pageerror", (e) => errores.push(e.message));
   page.on("console", (m) => {

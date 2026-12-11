@@ -1,4 +1,3 @@
-import { PanelAbonosCliente } from "@/components/panel-abonos-cliente";
 import { FormularioVivo } from "@/components/formulario-vivo";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
@@ -7,8 +6,6 @@ import { notFound } from "next/navigation";
 import { sesion } from "@/lib/supabase";
 import { type Pagina, monto, fecha, pagina } from "@/lib/formatos";
 import { Cabecera, Paginacion, Avisos } from "@/components/comunes";
-import { TablaFacturas, type ListaFacturas } from "@/components/tabla-facturas";
-import { Plegable } from "@/components/plegable";
 import { GestionPersona } from "@/components/gestion-persona";
 import { PdfCliente } from "@/components/pdf-cliente";
 import { AbonoCuenta } from "@/components/abono-cuenta";
@@ -160,12 +157,10 @@ export default async function Cuenta({
       ),
     ]);
   }
-  const facturas =
-    p.vista === "facturas"
-      ? await consultar<ListaFacturas>("buscar_ventas", {
-          p: { cliente_id: id, pagina: pagina(p.documentos_pagina) },
-        })
-      : null;
+  const visibles = cortes ? cortes.filter((c) => !c.papelera) : [];
+  const enPapelera = cortes ? cortes.filter((c) => c.papelera) : [];
+  const anteriores = p.pestana === "anteriores" && cortes && cortes.length > 0;
+  const filtrando = Boolean(p.desde || p.hasta || moneda !== "USD");
   return (
     <>
       <Link href="/clientes">← Clientes</Link>
@@ -177,8 +172,7 @@ export default async function Cuenta({
           (global.cliente.telefono || "Sin teléfono")
         }
       >
-        <div className="acciones">
-          <PdfCliente id={id} nombre={global.cliente.nombre} />
+        <div className="cabecera-cliente">
           <Link
             className="boton"
             href={ruta + "?accion=cargo#operacion-cuenta"}
@@ -191,12 +185,7 @@ export default async function Cuenta({
           >
             Registrar abono
           </Link>
-          <Link
-            className="boton secundario"
-            href={ruta + "?vista=abonos#abonos-del-cliente"}
-          >
-            Editar abonos
-          </Link>
+          <PdfCliente id={id} nombre={global.cliente.nombre} />
         </div>
       </Cabecera>
       <Avisos p={p} />
@@ -219,9 +208,6 @@ export default async function Cuenta({
         </article>
       </section>
       {puedeLimpiar && <LimpiarCuenta clienteId={id} />}
-      {p.vista === "abonos" && (
-        <PanelAbonosCliente id={id} paginaActual={pagina(p.abonos_pagina)} />
-      )}
       {p.accion && (
         <section id="operacion-cuenta">
           <div className="acciones">
@@ -279,128 +265,110 @@ export default async function Cuenta({
           />
         </section>
       )}
-      <section className="panel factura-filtros">
-        <Plegable
-          titulo="Filtros del historial"
-          preferencia="alexmar-cuenta-filtros"
-          cerradoInicial
-        >
-          <FormularioVivo className="factura-filtro-fila">
-            <label>
-              Desde
-              <input type="date" name="desde" defaultValue={p.desde} />
-            </label>
-            <label>
-              Hasta
-              <input type="date" name="hasta" defaultValue={p.hasta} />
-            </label>
-            <label>
-              Moneda
-              <select name="moneda" defaultValue={moneda}>
-                <option>USD</option>
-                <option>VES</option>
-                <option>COP</option>
-              </select>
-            </label>
-            <Link href={ruta}>Quitar filtros</Link>
-          </FormularioVivo>
-        </Plegable>
-      </section>
-      <section className="panel">
-        <h2>Historial completo</h2>
-        <p className="muted">
-          Todos los productos, cargos y abonos del cliente en una misma cuenta.
-        </p>
-        {!p.desde && !p.hasta && !new Decimal(d.anterior).eq(0) && (
-          <p>Saldo al inicio: {monto(d.anterior, moneda)}</p>
-        )}
-        {(p.desde || p.hasta) && (
-          <p>
-            Saldo al inicio: {monto(d.anterior, moneda)} · Cargos del periodo:{" "}
-            {monto(d.cargos, moneda)} · Abonos del periodo:{" "}
-            {monto(d.abonos, moneda)} · Saldo al cierre:{" "}
-            {monto(d.final, moneda)}
-          </p>
-        )}
-        <details className="mas-opciones">
-          <summary>Más opciones</summary>
-          <div className="acciones">
-            <a className="boton secundario" href={"/api/exportar?" + exportar}>
-              CSV completo
-            </a>
-            <a
-              className="boton secundario"
-              href={"/api/exportar?" + exportar + "&formato=html"}
-              target="_blank"
-              rel="noopener noreferrer"
+      <section className="panel" id="historial">
+        <nav className="pestanas" aria-label="Historial del cliente">
+          <Link
+            href={ruta + (moneda !== "USD" ? "?moneda=" + moneda : "")}
+            aria-current={anteriores ? undefined : "page"}
+          >
+            Cuenta actual
+          </Link>
+          {cortes && cortes.length > 0 && (
+            <Link
+              href={
+                ruta + "?pestana=anteriores&moneda=" + moneda + "#historial"
+              }
+              aria-current={anteriores ? "page" : undefined}
             >
-              Imprimir / PDF completo
-            </a>
-          </div>
-        </details>
-        <div className="tabla-contenedor">
-          <TablaCuenta
-            filas={d.filas}
-            facturas={facturasPagina || []}
-            moneda={moneda}
-            ruta={ruta}
-            editable
-          />
-          {!d.total && (
-            <p className="vacio">No hay movimientos en este periodo.</p>
+              Cuentas anteriores ({visibles.length})
+            </Link>
           )}
-        </div>
-        <Paginacion
-          {...d}
-          ruta={ruta}
-          parametros={{ moneda, desde: p.desde || "", hasta: p.hasta || "" }}
-        />
-      </section>
-      {cortes && cortes.length > 0 && (
-        <section className="panel" id="historial-anterior">
-          <h2>Historial anterior</h2>
-          <p className="muted">
-            Cuentas ya pagadas y limpiadas. Ábrelas cuando las necesites.
-          </p>
-          {cortes
-            .filter((c) => !c.papelera)
-            .map((c) => (
-              <BloqueCorte key={c.id} c={c} />
-            ))}
-          {cortes.some((c) => c.papelera) && (
-            <details className="mas-opciones">
-              <summary>
-                Papelera ({cortes.filter((c) => c.papelera).length})
-              </summary>
-              {cortes
-                .filter((c) => c.papelera)
-                .map((c) => (
-                  <BloqueCorte key={c.id} c={c} />
-                ))}
+          {!anteriores && (
+            <details open={filtrando}>
+              <summary>Filtrar</summary>
+              <FormularioVivo className="factura-filtro-fila">
+                <label>
+                  Desde
+                  <input type="date" name="desde" defaultValue={p.desde} />
+                </label>
+                <label>
+                  Hasta
+                  <input type="date" name="hasta" defaultValue={p.hasta} />
+                </label>
+                <label>
+                  Moneda
+                  <select name="moneda" defaultValue={moneda}>
+                    <option>USD</option>
+                    <option>VES</option>
+                    <option>COP</option>
+                  </select>
+                </label>
+                <Link href={ruta}>Quitar filtros</Link>
+                <a href={"/api/exportar?" + exportar}>Descargar CSV</a>
+              </FormularioVivo>
             </details>
           )}
-        </section>
-      )}
-      <details className="panel" open={Boolean(facturas)}>
-        <summary>Historial de facturas del cliente</summary>
-        {facturas ? (
+        </nav>
+        {anteriores ? (
           <>
-            <TablaFacturas d={facturas} />
-            <Paginacion
-              {...facturas}
-              ruta={ruta}
-              parametroPagina="documentos_pagina"
-              parametros={{ vista: "facturas", moneda }}
-            />
+            <p className="muted">
+              Cuentas ya pagadas y limpiadas. Ábrelas cuando las necesites.
+            </p>
+            {visibles.map((c) => (
+              <BloqueCorte key={c.id} c={c} />
+            ))}
+            {!visibles.length && (
+              <p className="vacio">
+                Todas las cuentas anteriores están en la papelera.
+              </p>
+            )}
+            {enPapelera.length > 0 && (
+              <details className="mas-opciones">
+                <summary>Papelera ({enPapelera.length})</summary>
+                {enPapelera.map((c) => (
+                  <BloqueCorte key={c.id} c={c} />
+                ))}
+              </details>
+            )}
           </>
         ) : (
-          <p>
-            <Link className="boton secundario" href={ruta + "?vista=facturas"}>
-              Consultar comprobantes
-            </Link>
-          </p>
+          <>
+            {!p.desde && !p.hasta && !new Decimal(d.anterior).eq(0) && (
+              <p>Saldo al inicio: {monto(d.anterior, moneda)}</p>
+            )}
+            {(p.desde || p.hasta) && (
+              <p>
+                Saldo al inicio: {monto(d.anterior, moneda)} · Cargos del
+                periodo: {monto(d.cargos, moneda)} · Abonos del periodo:{" "}
+                {monto(d.abonos, moneda)} · Saldo al cierre:{" "}
+                {monto(d.final, moneda)}
+              </p>
+            )}
+            <div className="tabla-contenedor">
+              <TablaCuenta
+                filas={d.filas}
+                facturas={facturasPagina || []}
+                moneda={moneda}
+                ruta={ruta}
+                clienteId={id}
+                editable
+              />
+              {!d.total && (
+                <p className="vacio">No hay movimientos en este periodo.</p>
+              )}
+            </div>
+            <Paginacion
+              {...d}
+              ruta={ruta}
+              parametros={{
+                moneda,
+                desde: p.desde || "",
+                hasta: p.hasta || "",
+              }}
+            />
+          </>
         )}
-      </details>
+      </section>
     </>
   );
 
@@ -423,7 +391,9 @@ export default async function Cuenta({
             {abierto ? (
               <Link
                 className="boton secundario"
-                href={ruta + "#historial-anterior"}
+                href={
+                  ruta + "?pestana=anteriores&moneda=" + moneda + "#historial"
+                }
               >
                 Cerrar
               </Link>
@@ -432,11 +402,11 @@ export default async function Cuenta({
                 className="boton secundario"
                 href={
                   ruta +
-                  "?corte=" +
+                  "?pestana=anteriores&corte=" +
                   c.id +
                   "&moneda=" +
                   moneda +
-                  "#historial-anterior"
+                  "#historial"
                 }
               >
                 Ver
@@ -460,7 +430,7 @@ export default async function Cuenta({
               {...hojaCorte}
               ruta={ruta}
               parametroPagina="corte_pagina"
-              parametros={{ corte: c.id, moneda }}
+              parametros={{ pestana: "anteriores", corte: c.id, moneda }}
             />
           </>
         )}

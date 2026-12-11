@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { tipoAcceso } from "@/lib/accesos";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { COOKIE_TIENDA, tiendaDeCookie } from "@/lib/tiendas";
 export function configurado() {
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -17,11 +18,14 @@ export async function conexion() {
       "Falta conectar el Supabase nuevo. Revisa las variables de entorno.",
     );
   const almacen = await cookies();
+  const tienda = tiendaDeCookie(almacen.get(COOKIE_TIENDA)?.value);
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!,
     {
+      // La base de datos registra cada venta, cobro y existencia en esta tienda.
+      global: { headers: { "x-tienda": tienda ?? "tovar" } },
       cookies: {
         getAll: () => almacen.getAll(),
         setAll: (entradas) => {
