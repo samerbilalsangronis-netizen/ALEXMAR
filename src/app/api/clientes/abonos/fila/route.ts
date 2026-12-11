@@ -23,9 +23,7 @@ export async function GET(req: NextRequest) {
   if (error)
     return NextResponse.json(
       {
-        error: ["PGRST202", "42883"].includes(error.code)
-          ? "Para editar abonos desde la hoja, aplica una vez el SQL 028."
-          : error.message,
+        error: error.message,
       },
       { status: 400 },
     );

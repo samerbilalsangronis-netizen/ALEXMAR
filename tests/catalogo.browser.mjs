@@ -27,6 +27,11 @@ let page = await readFile(
 page = page
   .replace("@/lib/supabase", "./datos")
   .replace(
+    "@/components/resultados-inventario",
+    "../../../../src/components/resultados-inventario",
+  )
+  .replace("@/lib/lista-inventario", "../../../../src/lib/lista-inventario")
+  .replace(
     "@/components/formulario-vivo",
     "../../../../src/components/formulario-vivo",
   )
@@ -54,6 +59,13 @@ await writeFile(
 await writeFile(
   join(dir, "app/inventario/actions.ts"),
   '"use server";export async function guardarProducto(){};export async function guardarConsulta(){};',
+);
+await mkdir(join(dir, "app/api/inventario/productos"), { recursive: true });
+await writeFile(
+  join(dir, "app/api/inventario/productos/route.js"),
+  `import { consultar } from "../../../inventario/datos";
+export async function GET(req){const p=Object.fromEntries(req.nextUrl.searchParams);globalThis.llamadasLista=(globalThis.llamadasLista||0)+1;return Response.json(await consultar('buscar_productos',{p}),{headers:{'x-llamadas':String(globalThis.llamadasLista)}});}
+`,
 );
 await writeFile(
   join(dir, "app/inventario/datos.ts"),
@@ -96,11 +108,15 @@ try {
     await new Promise((r) => setTimeout(r, 250));
   }
   browser = await chromium.launch({
-    executablePath: "/usr/bin/chromium",
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
     headless: true,
     args: ["--no-sandbox"],
   });
   const p = await browser.newPage();
+  let pedidosLista = 0;
+  p.on("request", (r) => {
+    if (r.url().includes("/api/inventario/productos")) pedidosLista++;
+  });
   for (const [nombre, width, height] of [
     ["escritorio", 1440, 1000],
     ["movil", 390, 844],
@@ -116,6 +132,24 @@ try {
     await expect(p.locator(".producto")).toHaveCount(1);
     await expect(busqueda).toBeFocused();
     await expect(busqueda).toHaveValue("fiesta");
+    // Solo la lista se pide al escribir; los menús se ponen al día detrás.
+    await p
+      .locator("summary")
+      .filter({ hasText: "Explorar con fotos" })
+      .click();
+    await expect(
+      p.getByRole("link", { name: /^Iluminación.*Ver productos/ }),
+    ).toHaveAttribute("href", /q=fiesta/);
+    await p.keyboard.press("Escape");
+    await busqueda.fill("");
+    await busqueda.pressSequentially("espejo", { delay: 40 });
+    await expect(p.locator(".producto")).toHaveCount(1);
+    await expect(p.locator(".producto h3")).toHaveText(
+      "Espejo de muestra Hilux",
+    );
+    if (pedidosLista === 0)
+      throw new Error("El buscador volvió a armar toda la pantalla");
+    await expect(busqueda).toBeFocused();
     await p.goto(base + "/inventario");
     // Barra compacta: los resultados quedan visibles sin desplazarse.
     const caja = await p.locator(".producto").first().boundingBox();
@@ -163,15 +197,8 @@ try {
       fullPage: true,
     });
   }
-  await p.goto(base + "/inventario?pendiente=1");
-  await expect(
-    p.getByText(
-      "La organización por piezas y vehículos está pendiente de activar.",
-    ),
-  ).toBeVisible();
-  await expect(p.locator(".producto")).toHaveCount(2);
   console.log(
-    "Navegador: barra compacta con menús, chips y Limpiar, grupos categoría/vehículo, Fiesta filtrado, retorno a ficha, 1440/390 px sin desbordamiento y catálogo disponible sin SQL 005. Datos sintéticos/sesión simulada; sin conexiones a Supabase.",
+    "Navegador: barra compacta con menús, chips y Limpiar, grupos categoría/vehículo, Fiesta filtrado, retorno a ficha, 1440/390 px sin desbordamiento. Datos sintéticos/sesión simulada; sin conexiones a Supabase.",
   );
 } finally {
   await browser?.close();

@@ -87,13 +87,11 @@ async function corregirCompra(
               id,
               referencia: String(f.get("referencia") || ""),
               observaciones: String(f.get("observaciones") || ""),
-              lineas: f
-                .getAll("linea_id")
-                .map((linea) => ({
-                  id: String(linea),
-                  cantidad: decimal(f.get("cantidad_" + linea)),
-                  costo_unitario: decimal(f.get("costo_" + linea)),
-                })),
+              lineas: f.getAll("linea_id").map((linea) => ({
+                id: String(linea),
+                cantidad: decimal(f.get("cantidad_" + linea)),
+                costo_unitario: decimal(f.get("costo_" + linea)),
+              })),
             },
           })
         : await db.rpc("corregir_pago_compra", {
@@ -108,13 +106,7 @@ async function corregirCompra(
               revisado: f.get("revisado") === "on",
             },
           });
-    if (error) {
-      if (["PGRST202", "42883"].includes(error.code))
-        throw new Error(
-          "Activa el SQL 014 en Supabase para corregir órdenes y abonos.",
-        );
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     for (const ruta of [
       "/proveedores",
       "/proveedores/" + proveedor,

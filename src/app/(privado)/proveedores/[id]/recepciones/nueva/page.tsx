@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sesion } from "@/lib/supabase";
 import { Cabecera } from "@/components/comunes";
-import { ActivarCompras } from "@/components/activar-compras";
 import { EditorRecepcion } from "@/components/editor-recepcion";
 export default async function NuevaRecepcion({
   params,
@@ -18,11 +17,7 @@ export default async function NuevaRecepcion({
   )
     notFound();
   const { data, error } = await db.rpc("ficha_proveedor_compras", { p_id: id });
-  if (error) {
-    if (["PGRST202", "42883", "42P01"].includes(error.code))
-      return <ActivarCompras administrador={perfil.rol === "administrador"} />;
-    throw new Error(error.message);
-  }
+  if (error) throw new Error(error.message);
   if (!data) notFound();
   if (!data.proveedor.activo || !data.proveedor.monedas.includes("USD"))
     return (

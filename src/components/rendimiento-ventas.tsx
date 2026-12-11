@@ -25,17 +25,7 @@ export async function RendimientoVentas() {
     return (
       <section className="aviso" role="alert">
         <h2>No se pudo cargar el rendimiento de ventas</h2>
-        {["PGRST202", "42883"].includes(error.code) ? (
-          <p>
-            Aplica una vez el{" "}
-            <a href="https://github.com/samerbilalsangronis-netizen/ALEXMAR/blob/main/supabase/migrations/20261122001200_control_stock_rendimiento.sql">
-              SQL 012
-            </a>{" "}
-            para conectar las ventas diarias y semanales.
-          </p>
-        ) : (
-          <p>{error.message}</p>
-        )}
+        <p>{error.message}</p>
       </section>
     );
   const d = data as RendimientoDatos;

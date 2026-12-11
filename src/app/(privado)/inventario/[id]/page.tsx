@@ -7,7 +7,6 @@ import {
   type Compatibilidad,
 } from "@/components/compatibilidades";
 import { notFound } from "next/navigation";
-import { randomUUID } from "node:crypto";
 import { consultar, sesion } from "@/lib/supabase";
 import {
   Producto,
@@ -17,11 +16,7 @@ import {
   fecha,
   pagina,
 } from "@/lib/formatos";
-import {
-  guardarProducto,
-  ajustarStock,
-  guardarClasificacion,
-} from "@/app/actions";
+import { guardarProducto, guardarClasificacion } from "@/app/actions";
 import { Cabecera, Avisos, Paginacion } from "@/components/comunes";
 export default async function Ficha({
   params,
@@ -57,14 +52,10 @@ export default async function Ficha({
     db.rpc("clasificacion_producto", { p_id: id }),
   ]);
   if (!a) notFound();
-  if (
-    respuestaClasificacion.error &&
-    !["PGRST202", "42883"].includes(respuestaClasificacion.error.code)
-  )
+  if (respuestaClasificacion.error)
     throw new Error(respuestaClasificacion.error.message);
-  const clasificacion = respuestaClasificacion.error
-    ? null
-    : (respuestaClasificacion.data as ClasificacionProducto);
+  const clasificacion =
+    respuestaClasificacion.data as ClasificacionProducto | null;
 
   const campos = [
     ["nombre", "Nombre"],
@@ -242,27 +233,6 @@ export default async function Ficha({
         edita={edita}
         parametros={p}
       />
-      {edita && (
-        <details className="panel">
-          <summary>
-            Ajustar existencia por conteo en {nombreTienda(a.tienda)}
-          </summary>
-          <form action={ajustarStock} className="formulario">
-            <input name="id" value={id} type="hidden" />
-            <input name="clave" value={randomUUID()} type="hidden" />
-            <label>
-              Unidades contadas en {nombreTienda(a.tienda)}
-              <input name="contado" inputMode="decimal" required />
-            </label>
-            <label>
-              Motivo
-              <input name="motivo" required minLength={5} />
-            </label>
-            <button>Registrar ajuste</button>
-            <small>Se registra la diferencia como movimiento trazable.</small>
-          </form>
-        </details>
-      )}
       <section className="panel">
         <h2>Historial de existencias</h2>
         <div className="tabla-contenedor">

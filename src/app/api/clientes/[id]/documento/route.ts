@@ -75,14 +75,8 @@ export async function POST(
       const { data, error } = await db.rpc("documento_cuenta_pdf", {
         p_cliente: id,
       });
-      if (error) {
-        if (["PGRST202", "42883"].includes(error.code))
-          throw new Error(
-            "Aplica el SQL 019 para generar y compartir documentos PDF.",
-          );
-        throw new Error(error.message);
-      }
-      // Productos de cada carga para imprimirlos en filas separadas (SQL 023).
+      if (error) throw new Error(error.message);
+      // Productos de cada carga para imprimirlos en filas separadas.
       const ids = (
         data.filas as { id: string; tipo: string; descripcion: string }[]
       )
@@ -96,10 +90,7 @@ export async function POST(
           p_cliente: id,
           p_movimientos: ids.slice(i, i + 100),
         });
-        if (r.error) {
-          if (r.error.code === "PGRST202") break;
-          throw new Error(r.error.message);
-        }
+        if (r.error) throw new Error(r.error.message);
         facturas.push(...(r.data as FacturaCuenta[]));
       }
       datos = {
@@ -127,12 +118,7 @@ export async function POST(
       p_nombre: nombre,
       p_base64: Buffer.from(pdf).toString("base64"),
     });
-    if (error)
-      throw new Error(
-        ["PGRST202", "42883"].includes(error.code)
-          ? "Aplica el SQL 019 para activar los enlaces PDF."
-          : error.message,
-      );
+    if (error) throw new Error(error.message);
     return NextResponse.json(
       {
         id: data.id,

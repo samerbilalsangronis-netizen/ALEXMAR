@@ -25,13 +25,7 @@ export async function POST(req: NextRequest) {
       throw new Error("La solicitud supera el tamaño permitido.");
     const p = JSON.parse(texto);
     const { data, error } = await db.rpc("pasar_factura_a_credito", { p });
-    if (error) {
-      if (error.code === "PGRST202")
-        throw new Error(
-          "Aplica el SQL 022, después de 021, para pasar esta factura a crédito.",
-        );
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     return NextResponse.json({ cliente_id: data });
   } catch (e) {
     return NextResponse.json(

@@ -1,11 +1,9 @@
 import Link from "next/link";
-import { ActivarFacturacion } from "@/components/activar-facturacion";
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { sesion } from "@/lib/supabase";
 import { Cabecera } from "@/components/comunes";
 import { EditorVentaRapida } from "@/components/editor-venta-rapida";
-import { ActivarRapida } from "@/components/activar-rapida";
 import { cookies } from "next/headers";
 import { COOKIE_TIENDA, nombreTienda, tiendaDeCookie } from "@/lib/tiendas";
 export default async function Nueva({
@@ -15,15 +13,8 @@ export default async function Nueva({
 }) {
   const { db, perfil } = await sesion();
   if (!["administrador", "ventas"].includes(perfil.rol)) notFound();
-  const { data: config, error: pendiente } = await db.rpc(
-    "configuracion_facturacion",
-  );
-  if (pendiente && !["PGRST202", "42883"].includes(pendiente.code))
-    throw new Error(pendiente.message);
-  if (!config || config.version !== 11) return <ActivarFacturacion />;
   const p = await searchParams;
   const tienda = tiendaDeCookie((await cookies()).get(COOKIE_TIENDA)?.value);
-  if (!config.version_rapida) return <ActivarRapida />;
   const productos = await db.rpc("buscar_productos", {
     p: { pagina: 1, estado: "activos" },
   });

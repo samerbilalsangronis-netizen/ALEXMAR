@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { Plus, ArrowLeft, PackagePlus } from "lucide-react";
 import { sesion } from "@/lib/supabase";
 import { Cabecera, Paginacion } from "@/components/comunes";
-import { ActivarCompras } from "@/components/activar-compras";
 import { monto, cantidad, fecha, pagina } from "@/lib/formatos";
 import { numeroCompra, type ProveedorCompras } from "@/lib/compras";
 export default async function ProveedorDetalle({
@@ -26,11 +25,7 @@ export default async function ProveedorDetalle({
     p_productos_pagina: pagina(p.productos_pagina),
     p_q: p.q || "",
   });
-  if (error) {
-    if (["PGRST202", "42883", "42P01"].includes(error.code))
-      return <ActivarCompras administrador={perfil.rol === "administrador"} />;
-    throw new Error(error.message);
-  }
+  if (error) throw new Error(error.message);
   if (!data) notFound();
   const d = data as ProveedorCompras;
   return (

@@ -27,13 +27,7 @@ export async function POST(req: NextRequest) {
     const { data, error } = await db.rpc("crear_producto_venta", {
       p: entrada,
     });
-    if (error) {
-      if (["PGRST202", "42883"].includes(error.code))
-        throw new Error(
-          "Aplica el SQL 016 para crear productos desde esta pantalla.",
-        );
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     return NextResponse.json(data);
   } catch (e) {
     return NextResponse.json(

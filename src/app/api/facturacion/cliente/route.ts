@@ -46,13 +46,7 @@ export async function POST(req: NextRequest) {
         .slice(0, 500),
     };
     const { data, error } = await db.rpc("guardar_cliente", { p });
-    if (error) {
-      if (error.code === "PGRST202")
-        throw new Error(
-          "Falta activar la actualización de facturación (SQL 011) en el proyecto nuevo.",
-        );
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     return NextResponse.json({
       id: data,
       nombre: p.nombre,

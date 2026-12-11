@@ -59,14 +59,7 @@ export async function escribirCompra(
       throw new Error(
         "Ya existe una recepción con esa referencia para este proveedor. Revisa sus comprobantes antes de repetirla.",
       );
-    if (error)
-      throw new Error(
-        ["PGRST202", "42883", "42P01"].includes(error.code)
-          ? p.foto
-            ? "Aplica el SQL 020 para guardar fotos de facturas."
-            : "Falta activar compras y recepciones con SQL 010."
-          : error.message,
-      );
+    if (error) throw new Error(error.message);
     return NextResponse.json({ id: data });
   } catch (e) {
     return NextResponse.json(

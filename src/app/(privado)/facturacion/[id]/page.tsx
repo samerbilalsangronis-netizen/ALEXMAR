@@ -1,6 +1,5 @@
 import { PasarFacturaCredito } from "@/components/pasar-factura-credito";
 import Link from "next/link";
-import { ActivarFacturacion } from "@/components/activar-facturacion";
 import { documentoFactura, estiloFactura } from "@/lib/documento-factura";
 import { AnularFactura } from "@/components/anular-factura";
 import { CobroFactura } from "@/components/cobro-factura";
@@ -26,7 +25,6 @@ export default async function FichaVenta({
   const { data, error } = await db.rpc("ficha_venta", { p_id: id });
   if (error) throw new Error(error.message);
   if (!data) notFound();
-  if (typeof data.saldo !== "string") return <ActivarFacturacion />;
   const v = data as Venta;
   const p = await searchParams;
   return (

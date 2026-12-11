@@ -25,13 +25,7 @@ export async function POST(req: NextRequest) {
       throw new Error("El abono supera el tamaño permitido.");
     const p = JSON.parse(texto);
     const { data, error } = await db.rpc("corregir_abono_cliente", { p });
-    if (error) {
-      if (error.code === "PGRST202")
-        throw new Error(
-          "Aplica el SQL 021 para activar la corrección de abonos.",
-        );
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     return NextResponse.json({ id: data });
   } catch (e) {
     return NextResponse.json(

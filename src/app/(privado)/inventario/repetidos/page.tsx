@@ -26,8 +26,6 @@ const AVISOS: Record<string, string> = {
   restaurado: "Producto restaurado: vuelve a estar en el inventario.",
   descartado: "Listo, ese grupo no volverá a aparecer como repetido.",
 };
-const SQL027 =
-  "https://github.com/samerbilalsangronis-netizen/ALEXMAR/blob/main/supabase/migrations/20261210002700_productos_repetidos.sql";
 
 type FilaPapelera = {
   id: string;
@@ -57,10 +55,7 @@ export default async function Repetidos({
     const { data, error } = await db.rpc("productos_repetidos", {
       p: { umbral: NIVELES[nivel].umbral },
     });
-    if (error) {
-      if (["PGRST202", "42883"].includes(error.code)) return <Activar />;
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     const d = data as { pares: ParRepetido[]; productos: ProductoRepetido[] };
     const grupos = agruparRepetidos(d.pares, d.productos);
     contenido = (
@@ -150,10 +145,7 @@ export default async function Repetidos({
     const { data, error } = await db.rpc("papelera_productos", {
       p: { pagina: n, tam: 50 },
     });
-    if (error) {
-      if (["PGRST202", "42883"].includes(error.code)) return <Activar />;
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     const d = data as {
       total: number;
       pagina: number;
@@ -266,25 +258,5 @@ function Ocultos(v: Record<string, string>) {
         <input key={k} type="hidden" name={k} value={x} />
       ))}
     </>
-  );
-}
-
-function Activar() {
-  return (
-    <section className="panel">
-      <h2>Activar la revisión de repetidos</h2>
-      <p>
-        Aplica una vez el{" "}
-        <a
-          className="enlace-texto"
-          href={SQL027}
-          target="_blank"
-          rel="noreferrer"
-        >
-          SQL 027 en Supabase
-        </a>{" "}
-        y recarga. No cambia tus productos, facturas ni existencias.
-      </p>
-    </section>
   );
 }

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sesion } from "@/lib/supabase";
 import { Cabecera, Paginacion } from "@/components/comunes";
-import { ActivarRapida } from "@/components/activar-rapida";
 import { CompletarProductoPendiente } from "@/components/completar-producto-pendiente";
 import { monto, pagina, type Pagina } from "@/lib/formatos";
 type Pendiente = {
@@ -26,10 +25,7 @@ export default async function Pendientes({
   const { data, error } = await db.rpc("listar_productos_sin_cargar", {
     p_pagina: pagina(p.pagina),
   });
-  if (error) {
-    if (["PGRST202", "42883"].includes(error.code)) return <ActivarRapida />;
-    throw new Error(error.message);
-  }
+  if (error) throw new Error(error.message);
   const d = data as Pagina<Pendiente>;
   const { data: productos, error: fallo } = await db.rpc("buscar_productos", {
     p: { estado: "activos", pagina: 1 },

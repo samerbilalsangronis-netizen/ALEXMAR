@@ -1,4 +1,6 @@
 import { FormularioVivo } from "@/components/formulario-vivo";
+import { ResultadosInventario } from "@/components/resultados-inventario";
+import { claveLista } from "@/lib/lista-inventario";
 import { FotoVehiculo, SubirFotoVehiculo } from "@/components/foto-vehiculo";
 import { FiltroVisual } from "@/components/filtro-visual";
 import { MenuBarra } from "@/components/menu-barra";
@@ -16,8 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { consultar, sesion } from "@/lib/supabase";
-import { Producto, Pagina, monto, cantidad, pagina } from "@/lib/formatos";
-import { Cabecera, Paginacion, Avisos, Vacio } from "@/components/comunes";
+import { Producto, Pagina, cantidad, pagina } from "@/lib/formatos";
+import { Cabecera, Avisos } from "@/components/comunes";
 import { guardarProducto, guardarConsulta } from "@/app/actions";
 export default async function Inventario({
   searchParams,
@@ -35,20 +37,10 @@ export default async function Inventario({
     db.rpc("grupos_inventario", { p: { ...p } }),
     db.rpc("fotos_vehiculos", {}),
   ]);
-  if (
-    respuestaGrupos.error &&
-    !["PGRST202", "42883"].includes(respuestaGrupos.error.code)
-  )
-    throw new Error(respuestaGrupos.error.message);
-  const grupos = respuestaGrupos.error
-    ? null
-    : (respuestaGrupos.data as GruposInventario);
-  if (
-    respuestaFotos.error &&
-    !["PGRST202", "42883", "42P01"].includes(respuestaFotos.error.code)
-  )
-    throw new Error(respuestaFotos.error.message);
-  const fotosActivas = !respuestaFotos.error;
+  if (respuestaGrupos.error) throw new Error(respuestaGrupos.error.message);
+  const grupos = respuestaGrupos.data as GruposInventario | null;
+  if (respuestaFotos.error) throw new Error(respuestaFotos.error.message);
+  const fotosActivas = true;
   const fotos: Record<string, string> = {};
   const listaFotos = (respuestaFotos.data || []) as {
     nombre: string;
@@ -80,10 +72,6 @@ export default async function Inventario({
   const filtrosGuardados = new URLSearchParams(
     Object.fromEntries(activos),
   ).toString();
-  const regreso = new URLSearchParams({
-    ...Object.fromEntries(activos),
-    ...(p.pagina ? { pagina: p.pagina } : {}),
-  }).toString();
   const agrupacion =
     p.agrupar === "categoria"
       ? "categoria"
@@ -186,29 +174,6 @@ export default async function Inventario({
         </span>
         <Link href="/inventario/imagenes">Ver colección y descargar ↗</Link>
       </div>
-      {!grupos && (
-        <section className="aviso">
-          <strong>
-            La organización por piezas y vehículos está pendiente de activar.
-          </strong>{" "}
-          {edita ? (
-            <span>
-              Aplica la{" "}
-              <a
-                href="https://github.com/samerbilalsangronis-netizen/ALEXMAR/blob/main/supabase/migrations/20261115000500_catalogo_organizado.sql"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                actualización de clasificación
-              </a>{" "}
-              en el proyecto nuevo. Tus productos siguen disponibles abajo; no
-              necesitas importarlos de nuevo.
-            </span>
-          ) : (
-            "El administrador debe activar esta función. Tus productos siguen disponibles abajo."
-          )}
-        </section>
-      )}
       <section className="panel buscador barra-catalogo">
         <div className="busqueda">
           <Search size={20} />
@@ -222,6 +187,7 @@ export default async function Inventario({
         </div>
         <FormularioVivo
           id="filtros-inventario-form"
+          soloLista={["q"]}
           className="barra-filtros"
           aria-label="Filtros del catálogo"
         >
@@ -499,19 +465,6 @@ export default async function Inventario({
                   </Link>
                 </nav>
               </div>
-              {perfil.rol === "administrador" && !fotosActivas && (
-                <p className="aviso">
-                  Para añadir fotos originales, activa{" "}
-                  <a
-                    href="https://github.com/samerbilalsangronis-netizen/ALEXMAR/blob/main/supabase/migrations/20261117000900_graficos_fotos_vehiculos.sql"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    SQL 009
-                  </a>{" "}
-                  una vez.
-                </p>
-              )}
               <div className="grupos-inventario">
                 {seleccionados.map((g) => (
                   <article className="tarjeta-grupo" key={g.nombre}>
@@ -611,83 +564,7 @@ export default async function Inventario({
           </div>
         )}
       </section>
-      <div className="encabezado-lista">
-        <h2>
-          Catálogo <span>{d.total}</span>
-        </h2>
-        <span className="muted">Moneda de precios: USD</span>
-      </div>
-      {d.filas.length === 0 ? (
-        <Vacio texto="No hay productos para esta búsqueda" />
-      ) : (
-        <div className="productos">
-          {d.filas.map((a) => (
-            <Link
-              className="producto"
-              key={a.id}
-              href={
-                "/inventario/" + a.id + "?volver=" + encodeURIComponent(regreso)
-              }
-            >
-              <div className="producto-superior">
-                <span className="etiqueta">
-                  {a.categoria || "SIN CATEGORÍA"}
-                </span>
-                <span
-                  className={
-                    "estado " +
-                    (Number(a.disponible) <= 0
-                      ? "rojo"
-                      : Number(a.disponible) < Number(a.minimo)
-                        ? "ambar"
-                        : "verde")
-                  }
-                >
-                  {Number(a.disponible) <= 0
-                    ? "Agotado"
-                    : Number(a.disponible) < Number(a.minimo)
-                      ? "Bajo mínimo"
-                      : "Disponible"}
-                </span>
-              </div>
-              <h3>{a.nombre}</h3>
-              <p className="compatibilidad">
-                {a.vehiculos?.join(" · ") ||
-                  a.compatibilidad ||
-                  "Vehículo por identificar"}
-              </p>
-              {a.referencia && (
-                <small>
-                  Ref. {a.referencia} · {a.marca}
-                </small>
-              )}
-              {a.aproximado && (
-                <small className="ambar">Coincidencia aproximada</small>
-              )}
-              <div className="producto-precio">
-                <strong className={a.precio === null ? "pendiente" : ""}>
-                  {monto(a.precio)}
-                </strong>
-                <span>
-                  <b>{cantidad(a.disponible)}</b> disponibles
-                </span>
-              </div>
-              <div className="producto-pie">
-                <span>
-                  Físicas {cantidad(a.fisico)} · Reservadas{" "}
-                  {cantidad(a.reservado)}
-                </span>
-                <span>{a.ubicacion || "Sin ubicación"}</span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-      <Paginacion
-        {...d}
-        ruta="/inventario"
-        parametros={Object.fromEntries(activos)}
-      />
+      <ResultadosInventario inicial={d} clave={claveLista(p)} />
       {activos.length > 0 && (
         <details className="panel">
           <summary>Guardar esta consulta</summary>

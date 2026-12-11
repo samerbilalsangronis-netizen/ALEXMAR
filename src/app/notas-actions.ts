@@ -60,13 +60,7 @@ export async function eliminarHojaNota(
     const { error } = await db.rpc("eliminar_nota", {
       p_id: String(f.get("id") || ""),
     });
-    if (error) {
-      if (["PGRST202", "42883"].includes(error.code))
-        throw new Error(
-          "Aplica el SQL 015 para activar la eliminación de notas.",
-        );
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     revalidatePath("/notas");
     return { eliminado: true };
   } catch (e) {

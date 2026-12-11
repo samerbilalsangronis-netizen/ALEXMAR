@@ -1,5 +1,16 @@
 # HANDOFF · ALEXMAR
 
+## Sin avisos de «activar SQL» (001–029) · 2026-12-11
+
+El propietario ejecutó `VERIFICAR_SQL_INSTALADOS.sql` (consulta de solo lectura; copia en la carpeta del proyecto) y confirmó 001–027 instalados. Se quitaron las pantallas `ActivarFacturacion`, `ActivarRapida`, `ActivarCompras` y el `Activar` de repetidos, los avisos de SQL 005/008/009/012/013/014 y los mensajes «Aplica el SQL 0xx» de las API y acciones: ahora cualquier error de la base se muestra tal cual en vez de disfrazarse de falta de instalación. `facturacion/nueva` y la cuenta del cliente ya no consultan `configuracion_facturacion` solo para comprobar la versión. Tras unir PR 8 (Samer aplicó 028+029) también se quitaron los avisos de 028 (abonos desde la hoja) y 029 (Ventas). Se mantienen: `version_accesos === 13` (seguridad) y la herramienta de importación. Prueba eliminada: catálogo «sin SQL 005». `tests/accesos.browser.mjs` ya fallaba en main («Export sesion doesn't exist»), igual que `redisenio`.
+
+## Un solo botón «Cambiar existencia» en la ficha de producto · 2026-12-11
+
+Pedido del propietario: unir «Mover existencia» y «Ajustar existencia por conteo». `MoverExistencia` muestra un único botón que abre un diálogo con cuatro opciones: Agregar, Retirar, Ajustar por conteo (usa la acción `ajustarStock` de siempre, en la tienda actual) y Pasar a la otra tienda. Se quitó el panel plegable de conteo de la ficha. Sin SQL. Prueba en `tests/facturacion.browser.mjs`.
+
+## Menú sin «Importar archivos» y buscador del inventario solo con la lista · 2026-12-11
+
+Pedido del propietario tras la revisión general: retirar «Importar archivos» del menú (ya no se usa a diario) y dejarlo como enlace al final de Configuración (la ruta /migracion sigue existiendo); también se quitó del panel «Todo a un paso». Inventario: al escribir en el buscador ya no se vuelve a armar la pantalla en el servidor. `FormularioVivo` acepta `soloLista` (aquí `["q"]`): si solo cambió ese campo, actualiza la URL con `history.replaceState`; `ResultadosInventario` (cliente) pide `GET /api/inventario/productos` (solo administrador, verificación en paralelo, filtros en `lib/lista-inventario.ts`), muestra la lista al momento y luego hace `router.refresh()` en segundo plano para poner al día menús, conteos, chips y enlaces sin parpadeo. Cualquier otro filtro sigue navegando como antes. Prueba: `tests/catalogo.browser.mjs` (comprueba que se usa la API y que los enlaces conservan la búsqueda). Sin SQL.
 ## Dos tiendas y Ventas como control diario · 2026-12-11
 
 Pedido del propietario: Ventas no sirve para su negocio a crédito (se contaba doble: la venta a crédito y luego el pago). Quiere Ventas como control: por día ver lo vendido de contado, lo que salió a crédito a cada cliente (baja del inventario pero NO es ingreso), los abonos recibidos y lo que resta; botones D/S/M/A; buscador por producto o cliente sin salir de Ventas; pagos a proveedores como salida. Además tiene dos negocios, Tovar y Pueblo Llano: al entrar se elige la tienda; catálogo y precios únicos, existencias separadas por tienda (lo actual = Tovar; Pueblo Llano empieza en 0).

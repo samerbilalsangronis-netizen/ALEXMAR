@@ -1,7 +1,14 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Minus, ArrowLeftRight } from "lucide-react";
+import {
+  Plus,
+  Minus,
+  ArrowLeftRight,
+  ClipboardCheck,
+  PackageOpen,
+} from "lucide-react";
+import { ajustarStock } from "@/app/actions";
 import { guardarGestion } from "@/lib/gestion-cliente";
 import { TIENDAS, nombreTienda } from "@/lib/tiendas";
 export function MoverExistencia({
@@ -18,7 +25,7 @@ export function MoverExistencia({
   const dialog = useRef<HTMLDialogElement>(null),
     clave = useRef(""),
     router = useRouter();
-  function abrir(t: string) {
+  function abrir(t = "entrada") {
     setTipo(t);
     setError("");
     clave.current = crypto.randomUUID();
@@ -29,7 +36,15 @@ export function MoverExistencia({
       ? "Agregar unidades"
       : tipo === "salida"
         ? "Retirar unidades"
-        : "Pasar a " + otra.nombre;
+        : tipo === "conteo"
+          ? "Ajustar por conteo"
+          : "Pasar a " + otra.nombre;
+  const opciones = [
+    ["entrada", "Agregar", Plus],
+    ["salida", "Retirar", Minus],
+    ["conteo", "Ajustar por conteo", ClipboardCheck],
+    ["traslado", "Pasar a " + otra.nombre, ArrowLeftRight],
+  ] as const;
   async function guardar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -63,42 +78,52 @@ export function MoverExistencia({
   }
   return (
     <>
-      <div className="acciones no-imprimir">
-        <button
-          className="secundario"
-          disabled={busy}
-          onClick={() => abrir("entrada")}
-        >
-          <Plus size={17} />
-          Agregar unidades
-        </button>
-        <button
-          className="secundario"
-          disabled={busy}
-          onClick={() => abrir("salida")}
-        >
-          <Minus size={17} />
-          Retirar unidades
-        </button>
-        <button
-          className="secundario"
-          disabled={busy}
-          onClick={() => abrir("traslado")}
-        >
-          <ArrowLeftRight size={17} />
-          Pasar a {otra.nombre}
-        </button>
-      </div>
+      <button
+        className="secundario no-imprimir"
+        disabled={busy}
+        onClick={() => abrir()}
+      >
+        <PackageOpen size={17} />
+        Cambiar existencia
+      </button>
       <dialog
         ref={dialog}
         className="factura-dialogo"
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
-        aria-label={titulo}
+        aria-label="Cambiar existencia"
       >
-        <h2>{titulo}</h2>
-        {tipo === "traslado" ? (
+        <h2>Cambiar existencia</h2>
+        <div
+          className="opciones-existencia"
+          role="radiogroup"
+          aria-label="Qué quieres hacer"
+        >
+          {opciones.map(([valor, texto, Icono]) => (
+            <button
+              key={valor}
+              type="button"
+              role="radio"
+              aria-checked={tipo === valor}
+              className={tipo === valor ? "" : "secundario"}
+              disabled={busy}
+              onClick={() => {
+                setTipo(valor);
+                setError("");
+              }}
+            >
+              <Icono size={16} aria-hidden="true" />
+              {texto}
+            </button>
+          ))}
+        </div>
+        {tipo === "conteo" ? (
+          <p>
+            Escribe cuántas unidades contaste en {nombreTienda(tienda)}. El
+            sistema registra la diferencia como movimiento trazable.
+          </p>
+        ) : tipo === "traslado" ? (
           <p>
             Las unidades salen de {nombreTienda(tienda)} y entran en{" "}
             {otra.nombre}. No cuenta como venta.
@@ -115,51 +140,76 @@ export function MoverExistencia({
             rendimiento.
           </p>
         )}
-        <form onSubmit={guardar} className="formulario">
-          <label>
-            Cantidad
-            <input
-              name="cantidad"
-              inputMode="decimal"
-              required
-              disabled={busy}
-            />
-          </label>
-          {tipo !== "traslado" && (
+        {tipo === "conteo" ? (
+          <form action={ajustarStock} className="formulario">
+            <input name="id" value={id} type="hidden" />
+            <input name="clave" value={clave.current} type="hidden" />
+            <label>
+              Unidades contadas en {nombreTienda(tienda)}
+              <input name="contado" inputMode="decimal" required />
+            </label>
             <label>
               Motivo
+              <input name="motivo" required minLength={5} maxLength={1000} />
+            </label>
+            <div className="acciones">
+              <button
+                type="button"
+                className="secundario"
+                onClick={() => dialog.current?.close()}
+              >
+                Volver
+              </button>
+              <button>Registrar ajuste</button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={guardar} className="formulario">
+            <label>
+              Cantidad
               <input
-                name="motivo"
-                minLength={5}
-                maxLength={1000}
+                name="cantidad"
+                inputMode="decimal"
                 required
                 disabled={busy}
               />
             </label>
-          )}
-          {error && (
-            <p className="aviso" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="acciones">
-            <button
-              type="button"
-              disabled={busy}
-              className="secundario"
-              onClick={() => dialog.current?.close()}
-            >
-              Volver
-            </button>
-            <button disabled={busy}>
-              {busy
-                ? "Guardando…"
-                : tipo === "traslado"
-                  ? "Pasar mercancía"
-                  : "Registrar movimiento"}
-            </button>
-          </div>
-        </form>
+            {tipo !== "traslado" && (
+              <label>
+                Motivo
+                <input
+                  name="motivo"
+                  minLength={5}
+                  maxLength={1000}
+                  required
+                  disabled={busy}
+                />
+              </label>
+            )}
+            {error && (
+              <p className="aviso" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="acciones">
+              <button
+                type="button"
+                disabled={busy}
+                className="secundario"
+                onClick={() => dialog.current?.close()}
+              >
+                Volver
+              </button>
+              <button disabled={busy}>
+                {busy
+                  ? "Guardando…"
+                  : tipo === "traslado"
+                    ? "Pasar mercancía"
+                    : "Registrar movimiento"}
+              </button>
+            </div>
+          </form>
+        )}
       </dialog>
     </>
   );

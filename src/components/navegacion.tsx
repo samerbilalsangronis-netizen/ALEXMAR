@@ -7,7 +7,6 @@ import {
   Users,
   StickyNote,
   FileText,
-  Upload,
   Settings,
   Truck,
   ChartNoAxesCombined,
@@ -21,7 +20,6 @@ const enlaces = [
   ["/clientes", "Clientes", Users, "ventas"],
   ["/reportes", "Reportes", ChartNoAxesCombined, "todos"],
   ["/notas", "Notas", StickyNote, "admin"],
-  ["/migracion", "Importar archivos", Upload, "admin"],
   ["/configuracion", "Configuración", Settings, "admin"],
 ] as const;
 export function Navegacion({ rol }: { rol: string }) {

@@ -28,13 +28,7 @@ export async function POST(req: NextRequest) {
       p_linea: entrada.linea,
       p_variante: entrada.variante,
     });
-    if (error) {
-      if (["PGRST202", "42883"].includes(error.code))
-        throw new Error(
-          "Aplica el SQL 018 para completar productos pendientes.",
-        );
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     return NextResponse.json(data);
   } catch (e) {
     return NextResponse.json(

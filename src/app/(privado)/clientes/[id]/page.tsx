@@ -9,7 +9,6 @@ import { Cabecera, Paginacion, Avisos } from "@/components/comunes";
 import { GestionPersona } from "@/components/gestion-persona";
 import { PdfCliente } from "@/components/pdf-cliente";
 import { AbonoCuenta } from "@/components/abono-cuenta";
-import { ActivarRapida } from "@/components/activar-rapida";
 import { EditorVentaRapida } from "@/components/editor-venta-rapida";
 import { EditorFacturaCuenta } from "@/components/editor-factura-cuenta";
 import { type FacturaCuenta, etiquetaFactura } from "@/lib/lineas-cuenta";
@@ -83,16 +82,13 @@ export default async function Cuenta({
     hasta: p.hasta || "",
     moneda,
   });
-  // Productos de cada factura de la página (SQL 023). Sin 023 se conserva la descripción anterior.
+  // Productos de cada factura de la página.
   async function lineasDe(movimientos: string[]) {
     const { data, error } = await db.rpc("lineas_cuenta_cliente", {
       p_cliente: id,
       p_movimientos: movimientos,
     });
-    if (error) {
-      if (error.code === "PGRST202") return null;
-      throw new Error(error.message);
-    }
+    if (error) throw new Error(error.message);
     return data as FacturaCuenta[];
   }
   const facturasPagina = await lineasDe(
@@ -101,13 +97,12 @@ export default async function Cuenta({
       .map((m) => m.id),
   );
   const conLineas = facturasPagina !== null;
-  // Historial anterior de la cuenta (SQL 025). Sin 025 no hay limpieza.
+  // Historial anterior de la cuenta (bloques cerrados con «Limpiar cuenta»).
   const { data: datosCortes, error: falloCortes } = await db.rpc(
     "cortes_cliente",
     { p_cliente: id },
   );
-  if (falloCortes && falloCortes.code !== "PGRST202")
-    throw new Error(falloCortes.message);
+  if (falloCortes) throw new Error(falloCortes.message);
   const cortes = falloCortes ? null : ((datosCortes || []) as Corte[]);
   const corteAbierto =
     cortes && p.corte ? cortes.find((c) => c.id === p.corte) || null : null;
@@ -143,20 +138,13 @@ export default async function Cuenta({
     conLineas && p.editar && /^[a-f0-9-]{36}$/i.test(p.editar)
       ? ((await lineasDe([p.editar])) || []).find((f) => f.editable) || null
       : null;
-  let productos;
-  let config;
-  if (p.accion === "cargo" || editar) {
-    [productos, config] = await Promise.all([
-      consultar<{ filas: Record<string, unknown>[]; paginas: number }>(
-        "buscar_productos",
-        { p: { pagina: 1, estado: "activos" } },
-      ),
-      consultar<{ descontar_stock?: boolean; version_rapida?: number }>(
-        "configuracion_facturacion",
-        {},
-      ),
-    ]);
-  }
+  const productos =
+    p.accion === "cargo" || editar
+      ? await consultar<{ filas: Record<string, unknown>[]; paginas: number }>(
+          "buscar_productos",
+          { p: { pagina: 1, estado: "activos" } },
+        )
+      : undefined;
   const visibles = cortes ? cortes.filter((c) => !c.papelera) : [];
   const enPapelera = cortes ? cortes.filter((c) => c.papelera) : [];
   const anteriores = p.pestana === "anteriores" && cortes && cortes.length > 0;
@@ -220,29 +208,25 @@ export default async function Cuenta({
               Cerrar y ver historial
             </Link>
           </div>
-          {p.accion === "cargo" &&
-            productos &&
-            (config?.version_rapida ? (
-              <EditorVentaRapida
-                key={id}
-                clave={randomUUID()}
-                separadores={conLineas}
-                cliente={{
-                  id,
-                  nombre: global.cliente.nombre,
-                  documento: global.cliente.documento || undefined,
-                }}
-                productos={productos.filas.map((r) => ({
-                  id: String(r.id),
-                  variante_id: String(r.variante_id),
-                  nombre: String(r.nombre),
-                  precio: r.precio === null ? null : String(r.precio),
-                  disponible: String(r.disponible),
-                }))}
-              />
-            ) : (
-              <ActivarRapida />
-            ))}
+          {p.accion === "cargo" && productos && (
+            <EditorVentaRapida
+              key={id}
+              clave={randomUUID()}
+              separadores={conLineas}
+              cliente={{
+                id,
+                nombre: global.cliente.nombre,
+                documento: global.cliente.documento || undefined,
+              }}
+              productos={productos.filas.map((r) => ({
+                id: String(r.id),
+                variante_id: String(r.variante_id),
+                nombre: String(r.nombre),
+                precio: r.precio === null ? null : String(r.precio),
+                disponible: String(r.disponible),
+              }))}
+            />
+          )}
           {p.accion === "abono" && <AbonoCuenta id={id} saldo={saldoUsd} />}
         </section>
       )}
