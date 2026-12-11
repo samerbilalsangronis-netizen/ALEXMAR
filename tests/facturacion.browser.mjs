@@ -1,12 +1,16 @@
 // Interfaz y endpoints reales, sesión/DB simuladas. No escribe en Supabase.
 import { chromium, expect } from "@playwright/test";
-import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile, rm, cp } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 const repo = resolve(import.meta.dirname, "..");
 await mkdir(join(repo, "test-results"), { recursive: true });
 const dir = await mkdtemp(join(repo, "test-results/rapida-"));
+// Estilos por pantalla que importa globals.css.
+await cp(join(repo, "src/app/estilos"), join(dir, "app/estilos"), {
+  recursive: true,
+});
 await writeFile(join(dir, "package.json"), "{}");
 await writeFile(
   join(dir, "tsconfig.json"),
@@ -855,9 +859,7 @@ try {
   await expect(
     page.getByRole("heading", { name: /Comparación por tienda/ }),
   ).toBeVisible();
-  await page
-    .getByLabel("Buscar en lo ya vendido")
-    .fill("faro toyota");
+  await page.getByLabel("Buscar en lo ya vendido").fill("faro toyota");
   await expect(
     page.getByRole("heading", { name: /Ventas de “faro toyota”/ }),
   ).toBeVisible();

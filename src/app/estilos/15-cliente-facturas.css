@@ -1,0 +1,60 @@
+/* Historial del cliente: factura como lista de productos con separadores (SQL 023). */
+tr.fila-factura td {
+  border-bottom: 0;
+}
+tr.fila-factura strong {
+  margin-right: 4px;
+}
+.enlace-editar {
+  margin-left: 12px;
+  font-weight: 600;
+  color: var(--acento);
+}
+tr.fila-linea td {
+  padding-block: 6px;
+  border-bottom: 0;
+}
+tr.fila-linea td:nth-child(2) {
+  padding-left: 32px;
+  position: relative;
+}
+tr.fila-linea td:nth-child(2)::before {
+  content: "•";
+  position: absolute;
+  left: 18px;
+  color: var(--acento);
+}
+tr.fila-linea .importe-linea {
+  color: var(--gris);
+  font-size: 0.92em;
+}
+tr.fila-seccion td {
+  padding-block: 8px 4px;
+  border-bottom: 0;
+  font-weight: 700;
+  color: var(--acento);
+}
+tr.fila-seccion td:nth-child(2) {
+  padding-left: 18px;
+  border-top: 2px solid var(--acento-suave);
+}
+tr.fila-seccion td:last-child {
+  border-top: 2px solid var(--acento-suave);
+  font-weight: 600;
+  font-size: 0.92em;
+}
+tr.fila-linea:has(+ tr:not(.fila-linea):not(.fila-seccion)) td,
+tr.fila-linea:last-child td {
+  border-bottom: 1px solid var(--borde);
+  padding-bottom: 14px;
+}
+tr.fila-separador td {
+  background: var(--acento-suave);
+  padding: 8px;
+}
+tr.fila-separador input {
+  width: 100%;
+  font-weight: 700;
+}
+.papel-seccion td { padding-top: 10px; border-bottom: 1px solid currentColor; }
+

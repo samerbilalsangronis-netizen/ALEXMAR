@@ -7,6 +7,10 @@ import { join, resolve } from "node:path";
 const repo = resolve(import.meta.dirname, "..");
 await mkdir(join(repo, "test-results"), { recursive: true });
 const dir = await mkdtemp(join(repo, "test-results/compras-"));
+// Estilos por pantalla que importa globals.css.
+await cp(join(repo, "src/app/estilos"), join(dir, "app/estilos"), {
+  recursive: true,
+});
 const proveedor = "66666666-6666-4666-8666-666666666666";
 await writeFile(join(dir, "package.json"), "{}");
 await writeFile(
@@ -175,14 +179,16 @@ try {
     await new Promise((r) => setTimeout(r, 250));
   }
   browser = await chromium.launch({
-    executablePath: "/usr/bin/chromium",
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
     headless: true,
     args: ["--no-sandbox"],
   });
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
-  await page.context().addCookies([{ name: "alexmar_tienda", value: "tovar", url: base }]);
+  await page
+    .context()
+    .addCookies([{ name: "alexmar_tienda", value: "tovar", url: base }]);
   const errores = [];
   page.on("pageerror", (e) => errores.push(e.message));
   page.on("console", (m) => {
