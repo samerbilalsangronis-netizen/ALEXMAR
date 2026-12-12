@@ -50,8 +50,8 @@ export default async function Pendientes({
     <>
       <Link href="/inventario">← Inventario</Link>
       <Cabecera
-        titulo="Productos sin cargar"
-        subtitulo="Productos ya facturados que aún necesitan vincularse al inventario."
+        titulo="Productos por revisar"
+        subtitulo="Se vendieron con un nombre que no está en el inventario. Únelos con el producto que ya tienes o agrégalos como nuevos."
       />
       <p className="muted">
         {d.total} pendientes. No son nuevas deudas ni entradas de stock. Si la

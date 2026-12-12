@@ -38,6 +38,10 @@ export default async function Nueva({
     paginas: productos.data.paginas,
   };
   let productoInicial;
+  // Producto que no está en el inventario: se vende con el nombre escrito y queda por revisar.
+  const nombreLibre = (p.nombre || "").trim().slice(0, 200);
+  if (nombreLibre && !p.producto)
+    productoInicial = { id: "", nombre: nombreLibre, precio: null };
   if (p.producto && /^[a-f0-9-]{36}$/i.test(p.producto)) {
     const { data, error } = await db.rpc("ficha_producto", {
       p_id: p.producto,

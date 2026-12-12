@@ -173,6 +173,14 @@ test("rápida: crédito, vinculación pendiente y anulación conservan precio y 
     }
     assert.equal((await rpc(db, "ficha_producto", [a.id])).fisico, "4");
     assert.equal((await rpc(db, "ficha_producto", [a.id])).precio, "60");
+    // Al unir, el nombre escrito en la venta queda como otro nombre del producto (SQL 031).
+    for (const q of ["Pieza escrita de prueba", "otra pieza"]) {
+      const r = await json(db, "buscar_productos", { q, estado: "activos" });
+      assert.ok(
+        r.filas.some((f: { id: string }) => f.id === a.id),
+        "el buscador encuentra «" + q + "»",
+      );
+    }
     assert.equal((await rpc(db, "estado_cliente", [cliente])).final, "275");
     const d = await rpc(db, "ficha_venta", [p.id]);
     assert.equal(d.lineas[1].precio, "40");

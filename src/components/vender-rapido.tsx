@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShoppingCart } from "lucide-react";
+import { PackagePlus, ShoppingCart } from "lucide-react";
 import { cantidad, monto } from "@/lib/formatos";
 import type { ResultadoVenta } from "./editor-venta";
 
@@ -77,30 +77,55 @@ export function VenderRapido({ tienda }: { tienda: string }) {
       />
       {abierto && q.trim() !== "" && (
         <div className="vender-opciones" id={id} role="listbox">
-          {error && <p className="aviso">{error}</p>}
-          {!error && buscando && opciones.length === 0 && (
-            <p className="muted">Buscando…</p>
-          )}
-          {!error && !buscando && opciones.length === 0 && (
-            <p className="muted">No hay productos con ese nombre.</p>
-          )}
-          {opciones.map((r) => (
-            <button
-              type="button"
-              role="option"
-              aria-selected={false}
-              key={r.id}
-              onClick={() => vender(r)}
-            >
-              <span>
-                <strong>{r.nombre}</strong>
-                <small>
-                  Hay {cantidad(r.disponible ?? "0")} en {tienda}
-                </small>
-              </span>
-              <span>{r.precio ? monto(r.precio) : "Sin precio"}</span>
-            </button>
-          ))}
+          <>
+            {error && <p className="aviso">{error}</p>}
+            {!error && buscando && opciones.length === 0 && (
+              <p className="muted">Buscando…</p>
+            )}
+            {!error && !buscando && opciones.length === 0 && (
+              <p className="muted">No está en el inventario.</p>
+            )}
+            {opciones.map((r) => (
+              <button
+                type="button"
+                role="option"
+                aria-selected={false}
+                key={r.id}
+                onClick={() => vender(r)}
+              >
+                <span>
+                  <strong>{r.nombre}</strong>
+                  <small>
+                    Hay {cantidad(r.disponible ?? "0")} en {tienda}
+                  </small>
+                </span>
+                <span>{r.precio ? monto(r.precio) : "Sin precio"}</span>
+              </button>
+            ))}
+            {!buscando && (
+              <button
+                type="button"
+                className="vender-nuevo"
+                onClick={() =>
+                  router.push(
+                    "/facturacion/nueva?" +
+                      new URLSearchParams({ nombre: q.trim().slice(0, 200) }),
+                  )
+                }
+              >
+                <span>
+                  <PackagePlus size={16} aria-hidden="true" />{" "}
+                  <strong>
+                    Vender «{q.trim()}» aunque no esté en el inventario
+                  </strong>
+                  <small>
+                    Queda en «Productos por revisar» para agregarlo o unirlo
+                    después.
+                  </small>
+                </span>
+              </button>
+            )}
+          </>
         </div>
       )}
     </div>
