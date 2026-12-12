@@ -115,3 +115,12 @@
   flex: none;
   margin: 0;
 }
+.asistente-cuenta li {
+  flex-wrap: wrap;
+}
+.asistente-cuenta li > span {
+  flex-basis: 100%;
+}
+.asistente-cuenta li > strong {
+  flex: 1;
+}

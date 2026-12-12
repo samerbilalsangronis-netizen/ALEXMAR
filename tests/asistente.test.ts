@@ -6,7 +6,9 @@ import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 import {
+  busquedasRespaldo,
   frasePrecio,
+  fraseSaldo,
   interpretarSinIA,
   limpiarOrden,
   ordenDeRespuesta,
@@ -62,6 +64,54 @@ test("asistente: sin IA entiende precios y cargas sencillas", () => {
   assert.equal(o.producto, "filtro aceite");
   assert.equal(o.cantidad, "1");
   assert.equal(interpretarSinIA("hola qué tal").accion, "desconocido");
+});
+
+test("asistente: cuenta de un cliente y precios dichos de otras formas", () => {
+  for (const f of [
+    "Alex, la cuenta de Armando Rujano",
+    "Alex dame la cuenta de Armando Rujano",
+    "cuánto debe Armando Rujano",
+    "Alex, muéstrame el saldo del cliente Armando Rujano",
+  ])
+    assert.deepEqual(
+      [interpretarSinIA(f).accion, interpretarSinIA(f).cliente],
+      ["cuenta", "armando rujano"],
+      f,
+    );
+  for (const f of [
+    "Alex, el precio de los faros gelaterios vivos",
+    "Alex dame el precio de los faros gelaterios vivos",
+    "los faros gelaterios vivos cuánto cuestan",
+  ])
+    assert.deepEqual(
+      [interpretarSinIA(f).accion, interpretarSinIA(f).producto],
+      ["precio", "faros gelaterios vivos"],
+      f,
+    );
+  assert.equal(
+    interpretarSinIA("Alex busca la tapa de gasolina").producto,
+    "tapa gasolina",
+  );
+  // "carga … a la cuenta de …" sigue siendo una carga, no una consulta.
+  assert.equal(
+    interpretarSinIA("carga un filtro a la cuenta de Armando Rujano").accion,
+    "cargar",
+  );
+  assert.deepEqual(busquedasRespaldo("faros gelaterios vivos").slice(0, 3), [
+    "gelaterios vivos",
+    "faros vivos",
+    "faros gelaterios",
+  ]);
+  assert.deepEqual(busquedasRespaldo("faros"), []);
+  assert.equal(
+    fraseSaldo("Armando", "40.5"),
+    "Armando debe 40 dólares con 50.",
+  );
+  assert.equal(fraseSaldo("Armando", "0"), "Armando no debe nada.");
+  assert.equal(
+    limpiarOrden({ accion: "cuenta", cliente: "Ana" }).cliente,
+    "Ana",
+  );
 });
 
 test("asistente: la respuesta de la IA se valida antes de usarla", () => {
@@ -141,8 +191,8 @@ test("asistente: lo dictado encuentra cliente y producto, y la carga queda con s
       `insert into auth.users values('${admin}','admin@example.com');
        insert into alexmar.perfiles values('${admin}','Admin','administrador',true);
        insert into alexmar.clientes(id,nombre) values('${cliente}','Armando Rujano'),(gen_random_uuid(),'Ana Ruiz');
-       insert into alexmar.productos(id,nombre) values('${producto}','Tapa de gasolina Mitsubishi Tritón'),(gen_random_uuid(),'Filtro de aceite Corolla');
-       insert into alexmar.variantes(id,producto_id,nombre,precio) values('${producto}','${producto}','Principal',12.5);
+       insert into alexmar.productos(id,nombre) values('${producto}','Tapa de gasolina Mitsubishi Tritón'),(gen_random_uuid(),'Filtro de aceite Corolla'),('55555555-5555-4555-8555-555555555555','Faros laterales vivo LED');
+       insert into alexmar.variantes(id,producto_id,nombre,precio) values('${producto}','${producto}','Principal',12.5),('55555555-5555-4555-8555-555555555555','55555555-5555-4555-8555-555555555555','Principal',30);
        set app.usuario='${admin}';set role authenticated;`,
     );
     const o = interpretarSinIA(
@@ -190,6 +240,27 @@ test("asistente: lo dictado encuentra cliente y producto, y la carga queda con s
       `{${e.filas.map((f: { id: string }) => f.id).join(",")}}`,
     ]);
     assert.equal(ls[0].lineas[0].seccion, "Lo llevó su hija");
+    // "la cuenta de Armando Rujano": solo lectura del saldo.
+    const cuenta = interpretarSinIA("Alex, la cuenta de Armando Rujano");
+    const c2 = await json(db, "buscar_clientes", {
+      q: cuenta.cliente,
+      pagina: 1,
+      estado: "activos",
+    });
+    assert.equal(
+      String(Number((await rpc(db, "estado_cliente", [c2.filas[0].id])).final)),
+      "12.5",
+    );
+    // Una palabra mal dictada deja la búsqueda vacía; el respaldo la encuentra.
+    const faros = interpretarSinIA("precio de los faros gelaterios vivos");
+    const buscar = async (q: string) =>
+      (await json(db, "buscar_productos", { q, pagina: 1, estado: "activos" }))
+        .filas as { nombre: string }[];
+    assert.equal((await buscar(faros.producto)).length, 0);
+    const respaldo = (
+      await Promise.all(busquedasRespaldo(faros.producto).map(buscar))
+    ).flat();
+    assert.equal(respaldo[0].nombre, "Faros laterales vivo LED");
   } finally {
     await db.close();
   }

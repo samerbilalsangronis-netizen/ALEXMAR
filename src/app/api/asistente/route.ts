@@ -2,6 +2,7 @@ import { mismoOrigen } from "@/lib/origen";
 import { NextRequest, NextResponse } from "next/server";
 import { conexion } from "@/lib/supabase";
 import {
+  busquedasRespaldo,
   interpretarSinIA,
   ordenDeRespuesta,
   peticionClaude,
@@ -66,43 +67,76 @@ export async function POST(req: NextRequest) {
       : process.env.ANTHROPIC_API_KEY
         ? "respaldo"
         : "prueba";
-    const buscar = (fn: string, q: string) =>
-      q
-        ? db.rpc(fn, {
-            p: { q: q.slice(0, 200), pagina: 1, estado: "activos" },
-          })
-        : Promise.resolve({ data: { filas: [] }, error: null });
+    // Solo lectura: las mismas búsquedas que usa la pantalla de Ventas.
+    const buscar = async (fn: string, q: string) => {
+      if (!q) return [] as Record<string, unknown>[];
+      const { data, error } = await db.rpc(fn, {
+        p: { q: q.slice(0, 200), pagina: 1, estado: "activos" },
+      });
+      if (error) throw new Error(error.message);
+      return (data?.filas || []) as Record<string, unknown>[];
+    };
+    // Si el dictado cambió una palabra, se busca de nuevo sin esa palabra.
+    const conRespaldo = async (fn: string, q: string, clave: string) => {
+      const exactas = await buscar(fn, q);
+      if (exactas.length) return { filas: exactas, aproximado: false };
+      const vistos = new Set<unknown>(),
+        filas: Record<string, unknown>[] = [];
+      for (const lote of await Promise.all(
+        busquedasRespaldo(q).map((x) => buscar(fn, x)),
+      ))
+        for (const f of lote)
+          if (!vistos.has(f[clave])) {
+            vistos.add(f[clave]);
+            filas.push(f);
+          }
+      return { filas, aproximado: filas.length > 0 };
+    };
+    const ninguno = {
+      filas: [] as Record<string, unknown>[],
+      aproximado: false,
+    };
     const [prod, cli] = await Promise.all([
-      orden.accion === "desconocido"
-        ? buscar("buscar_productos", "")
-        : buscar("buscar_productos", orden.producto),
-      orden.accion === "cargar"
-        ? buscar("buscar_clientes", orden.cliente)
-        : buscar("buscar_clientes", ""),
+      orden.accion === "precio" || orden.accion === "cargar"
+        ? conRespaldo("buscar_productos", orden.producto, "variante_id")
+        : ninguno,
+      orden.accion === "cargar" || orden.accion === "cuenta"
+        ? conRespaldo("buscar_clientes", orden.cliente, "id")
+        : ninguno,
     ]);
-    if (prod.error) throw new Error(prod.error.message);
-    if (cli.error) throw new Error(cli.error.message);
-    const productos = (prod.data?.filas || [])
-      .slice(0, 6)
-      .map((a: Record<string, unknown>) => ({
-        variante_id: a.variante_id,
-        nombre: a.nombre,
-        precio: a.precio,
-        disponible: a.disponible,
-      }));
-    const clientes = (cli.data?.filas || [])
-      .slice(0, 6)
-      .map((c: Record<string, unknown>) => ({
-        id: c.id,
-        nombre: c.nombre,
-        documento: c.documento,
-      }));
+    const productos = prod.filas.slice(0, 6).map((a) => ({
+      variante_id: a.variante_id,
+      nombre: a.nombre,
+      precio: a.precio,
+      disponible: a.disponible,
+    }));
+    const elegidos = cli.filas.slice(0, orden.accion === "cuenta" ? 3 : 6);
+    // Para "cuenta" se lee el saldo de los clientes encontrados (sin modificar nada).
+    const saldos =
+      orden.accion === "cuenta"
+        ? await Promise.all(
+            elegidos.map(async (c) => {
+              const { data, error } = await db.rpc("estado_cliente", {
+                p_id: c.id,
+              });
+              if (error) throw new Error(error.message);
+              return data?.final == null ? null : String(data.final);
+            }),
+          )
+        : [];
+    const clientes = elegidos.map((c, i) => ({
+      id: c.id,
+      nombre: c.nombre,
+      documento: c.documento,
+      ...(orden.accion === "cuenta" ? { saldo: saldos[i] } : {}),
+    }));
     return NextResponse.json(
       {
         orden,
         modo,
         productos,
         clientes,
+        aproximado: prod.aproximado || cli.aproximado,
         // Cargar a crédito usa la misma regla que la hoja del cliente.
         puede_cargar: perfil?.rol === "administrador",
       },

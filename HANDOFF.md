@@ -18,6 +18,7 @@
 - Menú «Asistente Alex» (`/asistente`, solo administración y ventas). Botón «Hablar» (dictado del navegador, es-VE) y botón «Escuchar «Alex» siempre» (escucha continua mientras la pantalla esté abierta; se reenciende sola y pide mantener la pantalla encendida). También se puede escribir la orden.
 - `POST /api/asistente` entiende la frase y busca cliente/producto con `buscar_clientes`/`buscar_productos`. No guarda nada. Con `ANTHROPIC_API_KEY` en Vercel usa Claude (`claude-haiku-5-5`, herramienta «orden», 12 s de espera); sin clave o si falla usa reglas sencillas (`src/lib/asistente.ts`, «modo de prueba»).
 - Órdenes: «precio» (muestra y dice el precio) y «cargar» (tarjeta para elegir cliente y producto, cantidad, precio y nota; «Confirmar y cargar» usa `/api/facturacion/rapida` a crédito, abono 0). La nota («Lo llevó su hija») va como separador de la línea en la hoja del cliente. Con «Alex» siempre activo: «Alex, confirma» / «Alex, cancela».
+- 2026-12-12 (ajuste tras la primera prueba): nueva orden «cuenta» («la cuenta de Armando Rujano», «cuánto debe…»): lee el saldo con `estado_cliente` (solo lectura) y enlaza a la hoja. Precios dichos de más formas («dame el precio…», «… cuánto cuesta»). Si el dictado cambia una palabra y no hay resultados, se busca de nuevo quitando una palabra cada vez (`busquedasRespaldo`) y se avisa «los más parecidos».
 - Sin SQL. Pendiente parte 2: app Android con palabra de activación para escuchar con la app cerrada (Redmi Note 8 fijo).
 
 ## Enviar una nota por WhatsApp como imagen · 2026-12-12

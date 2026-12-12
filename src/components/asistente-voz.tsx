@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Radio, Send } from "lucide-react";
 import {
   frasePrecio,
+  fraseSaldo,
   respuestaVoz,
   textoTrasPalabra,
   type Orden,
@@ -17,12 +18,18 @@ type Producto = {
   precio: string | null;
   disponible: string;
 };
-type Cliente = { id: string; nombre: string; documento: string | null };
+type Cliente = {
+  id: string;
+  nombre: string;
+  documento: string | null;
+  saldo?: string | null;
+};
 type Respuesta = {
   orden: Orden;
   modo: "ia" | "respaldo" | "prueba";
   productos: Producto[];
   clientes: Cliente[];
+  aproximado: boolean;
   puede_cargar: boolean;
 };
 
@@ -135,9 +142,15 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
             ? `¿Cargo ${resp.orden.cantidad} ${p.nombre} a ${c.nombre}? Revisa y confirma.`
             : "Revisa el cliente y el producto en pantalla.",
         );
+      else if (resp.orden.accion === "cuenta")
+        hablar(
+          c
+            ? fraseSaldo(c.nombre, c.saldo ?? null)
+            : "No encontré ese cliente.",
+        );
       else
         hablar(
-          "No entendí. Puedes pedir un precio o cargar algo a un cliente.",
+          "No entendí. Puedes pedir un precio, la cuenta de un cliente o cargar algo a un cliente.",
         );
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo entender.");
@@ -392,6 +405,45 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         </p>
       )}
 
+      {r?.aproximado && (
+        <p className="muted asistente-modo">
+          No encontré exactamente lo que dijiste («
+          {r.orden.producto || r.orden.cliente}»). Estos son los más parecidos.
+        </p>
+      )}
+
+      {r?.orden.accion === "cuenta" && (
+        <section className="panel">
+          <h2>Cuenta: {r.orden.cliente}</h2>
+          {r.clientes.length ? (
+            <ul className="asistente-lista asistente-cuenta">
+              {r.clientes.map((c) => (
+                <li key={c.id}>
+                  <span>
+                    {c.nombre}
+                    {c.documento && (
+                      <small className="muted"> · {c.documento}</small>
+                    )}
+                  </span>
+                  <strong>
+                    {c.saldo == null
+                      ? "—"
+                      : Number(c.saldo) > 0
+                        ? "Debe " + monto(c.saldo)
+                        : "Sin deuda"}
+                  </strong>
+                  <Link className="boton secundario" href={"/clientes/" + c.id}>
+                    Ver cuenta
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No encontré ese cliente. Dilo de nuevo con nombre y apellido.</p>
+          )}
+        </section>
+      )}
+
       {r?.orden.accion === "precio" && (
         <section className="panel">
           <h2>Precio: {r.orden.producto}</h2>
@@ -523,8 +575,9 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
       {r?.orden.accion === "desconocido" && (
         <p className="aviso">
           No entendí «{frase}». Puedes pedir un precio («precio del filtro de
-          aceite del Corolla») o cargar algo a un cliente («carga 2 bombillos H4
-          a Armando Rujano»).
+          aceite del Corolla»), la cuenta de un cliente («la cuenta de Armando
+          Rujano») o cargar algo a un cliente («carga 2 bombillos H4 a Armando
+          Rujano»).
         </p>
       )}
     </div>
