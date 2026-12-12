@@ -230,3 +230,22 @@
   font-size: 30px;
 }
 
+/* Vista previa de la nota convertida en imagen para WhatsApp. */
+.nota-imagen-dialogo h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nota-imagen-vista {
+  display: grid;
+  gap: 12px;
+  max-height: 60vh;
+  overflow: auto;
+  margin-block: 12px;
+}
+.nota-imagen-vista img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+}

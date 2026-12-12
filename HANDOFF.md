@@ -13,6 +13,12 @@
 - **Pendiente con el propietario:** (1) conciliación de abonos del corte del sistema anterior: se le pidió confirmar si los saldos cuadran; (2) él revisa si unir Rendimiento y Reportes (Reportes aún dice que compras/proveedores «no están disponibles», texto viejo); (3) «Importar archivos» quedó al final de Configuración.
 - **Historial:** entregas hasta el 2026-11-26 en [docs/historial](docs/historial/HANDOFF_hasta_2026-11-26.md). Decisiones vigentes en DECISIONES.md.
 
+## Enviar una nota por WhatsApp como imagen · 2026-12-12
+
+- Cada tarjeta de Notas tiene «Enviar como imagen». La nota se dibuja en el navegador (`src/components/compartir-nota.tsx`, cálculo de líneas en `src/lib/nota-imagen.ts`) como PNG de 1080 px de ancho con logo, fecha, título, colores, resaltados y stickers. No pasa por el servidor ni guarda nada; no lleva SQL.
+- Vista previa en un cuadro. En móviles con «compartir archivos» (Android/Chrome) aparece «Enviar por WhatsApp» y abre la lista de apps; donde no se puede (computadora), «Descargar imagen». Notas largas se reparten en varias imágenes de 32 líneas.
+- Pruebas: `tests/nota-imagen.test.ts` y `tests/notas.browser.mjs` (vista previa, ancho 1080, descarga). Pendiente probar el botón de compartir en un Android real.
+
 ## Vender lo que no está en el inventario y revisarlo después · 2026-12-12
 
 Pedido: si se vende algo que no está en el inventario (ej. «Milan»), la venta debe registrarse igual y el producto quedar en una sección para revisar: agregarlo como nuevo o unirlo con el producto que ya existe con otro nombre, para que la próxima vez el buscador lo encuentre. (Descartado: el alta directa desde «Vender» del primer intento de PR 14.)
