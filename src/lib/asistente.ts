@@ -3,11 +3,11 @@
  * Nada de aquí guarda datos: la orden solo propone, y la persona confirma en pantalla.
  */
 export type Orden = {
-  accion: "precio" | "cargar" | "desconocido";
+  accion: "precio" | "cargar" | "cuenta" | "desconocido";
   /** Producto tal como se dijo, sin palabras de relleno. */
   producto: string;
   cantidad: string;
-  /** Titular de la cuenta (nombre del cliente). */
+  /** Titular de la cuenta (nombre del cliente), para "cargar" y "cuenta". */
   cliente: string;
   /** Detalle para la hoja del cliente, p. ej. "Lo llevó su hija". */
   nota: string;
@@ -111,6 +111,73 @@ function notaFamiliar(n: string) {
   return m ? `Lo llevó su ${m[1]}` : "";
 }
 
+const PRECIO =
+  /\b(?:precio|precios|cuanto (?:cuesta|cuestan|vale|valen|sale|salen|esta|estan)|cuesta|cuestan|vale|valen)\b\s*(?:de los |de las |de la |del |de )?/;
+
+/** Lo que va después de "precio de…" / "cuánto cuesta…" (o antes, si la pregunta va al final). */
+function buscarPrecio(n: string): string | null {
+  const m = PRECIO.exec(n);
+  if (!m) return null;
+  const despues = n.slice(m.index + m[0].length).trim();
+  const antes = n
+    .slice(0, m.index)
+    .replace(
+      /^(?:dame|dime|busca(?:me|r)?|consulta|revisa|quiero saber|me dices|el|la|cual es|que)\s+/g,
+      "",
+    )
+    .trim();
+  return despues || antes || null;
+}
+
+const CUENTA =
+  /\b(?:cuenta|saldo|debe|deuda|estado de cuenta|cuanto me debe|cuanto debe)\b/;
+// Palabras que acompañan a "la cuenta de …" y no son parte del nombre del cliente.
+const RELLENO_CUENTA = new Set([
+  "dame",
+  "muestrame",
+  "muestra",
+  "mostrar",
+  "ensename",
+  "ver",
+  "abre",
+  "abreme",
+  "abrir",
+  "revisa",
+  "revisame",
+  "revisar",
+  "busca",
+  "buscame",
+  "buscar",
+  "dime",
+  "consulta",
+  "quiero",
+  "saber",
+  "la",
+  "el",
+  "los",
+  "de",
+  "del",
+  "cliente",
+  "cuenta",
+  "saldo",
+  "estado",
+  "deuda",
+  "cuanto",
+  "que",
+  "debe",
+  "me",
+  "nos",
+  "por",
+  "favor",
+  "tiene",
+  "senor",
+  "senora",
+  "sr",
+  "sra",
+  "a",
+  "al",
+]);
+
 /**
  * Interpretación sencilla sin inteligencia artificial (modo de prueba o si la IA falla).
  * Entiende: "precio de X", "cuánto cuesta X", "busca X" y
@@ -160,17 +227,26 @@ export function interpretarSinIA(frase: string): Orden {
       nota,
     };
   }
-  const precio =
-    /^(?:busca(?:me|r)?|buscame|dime|consulta|revisa|cual es|que)?\s*(?:el )?(?:precio|cuanto (?:cuesta|cuestan|vale|valen|sale|salen)|valor)\s*(?:de |del |de la |de los |de las )?(.*)$/.exec(
-      n,
-    ) || /^(?:busca(?:me|r)?|buscame|consulta|revisa)\s+(.*)$/.exec(n);
-  if (precio && precio[1].trim()) {
-    const { resto } = cantidadInicial(precio[1].trim());
-    return {
-      ...ORDEN_VACIA,
-      accion: "precio",
-      producto: limpiarProducto(resto),
-    };
+  const precio = buscarPrecio(n);
+  if (precio) {
+    const { resto } = cantidadInicial(precio);
+    const producto = limpiarProducto(resto);
+    if (producto) return { ...ORDEN_VACIA, accion: "precio", producto };
+  }
+  if (CUENTA.test(n)) {
+    const cliente = n
+      .split(" ")
+      .filter((p) => p && !RELLENO_CUENTA.has(p))
+      .join(" ")
+      .slice(0, 120);
+    if (cliente) return { ...ORDEN_VACIA, accion: "cuenta", cliente };
+  }
+  const busca = /\b(?:busca|buscame|buscar|consulta|consultame)\s+(.+)$/.exec(
+    n,
+  );
+  if (busca) {
+    const producto = limpiarProducto(cantidadInicial(busca[1]).resto);
+    if (producto) return { ...ORDEN_VACIA, accion: "precio", producto };
   }
   return { ...ORDEN_VACIA };
 }
@@ -183,7 +259,9 @@ export function limpiarOrden(x: unknown): Orden {
   if (!x || typeof x !== "object") return { ...ORDEN_VACIA };
   const o = x as Record<string, unknown>;
   const accion =
-    o.accion === "precio" || o.accion === "cargar" ? o.accion : "desconocido";
+    o.accion === "precio" || o.accion === "cargar" || o.accion === "cuenta"
+      ? o.accion
+      : "desconocido";
   const c = String(o.cantidad ?? "1")
     .replace(",", ".")
     .trim();
@@ -193,7 +271,8 @@ export function limpiarOrden(x: unknown): Orden {
     accion,
     producto: texto(o.producto, 120),
     cantidad,
-    cliente: accion === "cargar" ? texto(o.cliente, 120) : "",
+    cliente:
+      accion === "cargar" || accion === "cuenta" ? texto(o.cliente, 120) : "",
     nota: accion === "cargar" ? texto(o.nota, 120) : "",
   };
 }
@@ -204,8 +283,10 @@ const INSTRUCCIONES = `Eres "Alex", el asistente de voz de ALEXMAR, una tienda d
 Recibes una frase dictada por voz (puede tener errores de dictado) y la conviertes en UNA orden con la herramienta "orden".
 - "precio": la persona pregunta cuánto cuesta o pide buscar un producto.
 - "cargar": la persona quiere anotar/cargar/agregar un producto a la cuenta a crédito de un cliente.
+- "cuenta": la persona quiere ver la cuenta, el saldo o cuánto debe un cliente (solo cliente).
 - "desconocido": cualquier otra cosa.
 Reglas:
+- Si el dictado trae una palabra rara, déjala igual: el sistema busca aunque una palabra no coincida.
 - producto: solo el nombre del producto con marca o vehículo, sin artículos ni relleno (ej. "tapa gasolina triton"). Corrige errores obvios del dictado en nombres de vehículos y marcas.
 - cliente: el TITULAR de la cuenta. Si dicen "la hija del cliente Armando Rujano", el cliente es "Armando Rujano" y la nota es "Lo llevó su hija".
 - nota: quién se lo llevó u otro detalle corto para la hoja del cliente; vacío si no hay.
@@ -218,7 +299,10 @@ export const HERRAMIENTA_ORDEN = {
   input_schema: {
     type: "object",
     properties: {
-      accion: { type: "string", enum: ["precio", "cargar", "desconocido"] },
+      accion: {
+        type: "string",
+        enum: ["precio", "cargar", "cuenta", "desconocido"],
+      },
       producto: { type: "string" },
       cantidad: { type: "string" },
       cliente: { type: "string" },
@@ -266,6 +350,23 @@ export function respuestaVoz(frase: string): "confirmar" | "cancelar" | null {
   return null;
 }
 
+const enDolares = (v: string) => {
+  const [ent, dec = ""] = v.replace("-", "").split(".");
+  const cent = (dec + "00").slice(0, 2);
+  return cent === "00"
+    ? `${Number(ent)} dólares`
+    : `${Number(ent)} dólares con ${Number(cent)}`;
+};
+
+/** Frase para decir en voz alta cuánto debe un cliente. */
+export function fraseSaldo(nombre: string, saldo: string | null) {
+  if (saldo === null || saldo === "")
+    return `No pude leer la cuenta de ${nombre}.`;
+  if (Number(saldo) > 0) return `${nombre} debe ${enDolares(saldo)}.`;
+  if (Number(saldo) < 0) return `${nombre} tiene a favor ${enDolares(saldo)}.`;
+  return `${nombre} no debe nada.`;
+}
+
 /** Frase para decir en voz alta un precio en USD. */
 export function frasePrecio(nombre: string, precio: string | null) {
   if (precio === null || precio === "")
@@ -275,4 +376,20 @@ export function frasePrecio(nombre: string, precio: string | null) {
   return cent === "00"
     ? `${nombre} cuesta ${Number(ent)} dólares.`
     : `${nombre} cuesta ${Number(ent)} dólares con ${Number(cent)}.`;
+}
+
+/**
+ * Búsquedas de respaldo cuando el dictado trae una palabra equivocada
+ * ("faros gelaterios vivos"): primero quitando una palabra cada vez, luego palabras sueltas.
+ */
+export function busquedasRespaldo(q: string): string[] {
+  const p = q.split(" ").filter(Boolean);
+  if (p.length < 2) return [];
+  const sinUna = p.map((_, i) => p.filter((_, j) => j !== i).join(" "));
+  const sueltas = [...p]
+    .filter((x) => x.length >= 4)
+    .sort((a, b) => b.length - a.length);
+  return [...new Set([...sinUna, ...sueltas])]
+    .filter((x) => x && x !== q)
+    .slice(0, 6);
 }
