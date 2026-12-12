@@ -13,9 +13,12 @@
 - **Pendiente con el propietario:** (1) conciliación de abonos del corte del sistema anterior: se le pidió confirmar si los saldos cuadran; (2) él revisa si unir Rendimiento y Reportes (Reportes aún dice que compras/proveedores «no están disponibles», texto viejo); (3) «Importar archivos» quedó al final de Configuración.
 - **Historial:** entregas hasta el 2026-11-26 en [docs/historial](docs/historial/HANDOFF_hasta_2026-11-26.md). Decisiones vigentes en DECISIONES.md.
 
-## Agregar al inventario desde «Vender» · 2026-12-11
+## Vender lo que no está en el inventario y revisarlo después · 2026-12-12
 
-Pedido: al escribir en «Vender» un producto que no existe (ej. antena Milan) no había forma de venderlo ni de agregarlo. Ahora la lista del buscador termina siempre con «Agregar «…» al inventario y venderlo»: abre un mini formulario (nombre, precio USD, cuántas hay en la tienda actual) que usa `crear_producto_venta` (`/api/facturacion/producto`, solo administrador) y, si la cantidad es mayor que 0, `mover_existencia` tipo entrada en la tienda actual; luego abre `/facturacion/nueva?producto=<id>`. Claves fijas por intento para no duplicar al reintentar. Componente `AgregarAlInventario` en `src/components/vender-rapido.tsx`. Sin SQL.
+Pedido: si se vende algo que no está en el inventario (ej. «Milan»), la venta debe registrarse igual y el producto quedar en una sección para revisar: agregarlo como nuevo o unirlo con el producto que ya existe con otro nombre, para que la próxima vez el buscador lo encuentre. (Descartado: el alta directa desde «Vender» del primer intento de PR 14.)
+- «Vender» termina con «Vender «…» aunque no esté en el inventario» → `/facturacion/nueva?nombre=…`: fila 1 con ese nombre y sin producto (línea `producto_pendiente`, cola `productos_sin_cargar`).
+- «Productos sin cargar» pasa a llamarse «Productos por revisar» (`/inventario/pendientes`), con dos opciones por tarjeta: «Ya lo tengo con otro nombre: unir» (`vincular_producto_pendiente`) y «Es nuevo: agregarlo al inventario» (`registrar_producto_pendiente`). Ventas muestra un enlace al administrador cuando hay pendientes.
+- SQL 031 NUEVO después de 030 (`20261212003100_recordar_otro_nombre.sql`, copia en `docs/sql/SQL_031_otro_nombre.sql`): disparador en `productos_sin_cargar` que, al resolverse, agrega el nombre escrito en la venta al `alias` del producto si aún no está (el disparador de SQL 026 actualiza la búsqueda).
 
 ## Buscador de Ventas para vender · 2026-12-11
 

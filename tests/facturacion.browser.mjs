@@ -349,21 +349,27 @@ try {
   expect(await imprimir.text()).toContain("Comprador de mostrador");
   await page.goto(base + "/inventario/pendientes");
   await expect(
-    page.getByRole("heading", { name: "Productos sin cargar", exact: true }),
+    page.getByRole("heading", { name: "Productos por revisar", exact: true }),
   ).toBeVisible();
   const tarjeta = page.locator("article.producto").first();
   await tarjeta
-    .getByText("Completar producto en inventario", { exact: true })
+    .getByText("Ya lo tengo con otro nombre: unir", { exact: true })
+    .click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "/tmp/alexmar-por-revisar-390.png" });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await tarjeta
+    .getByText("Ya lo tengo con otro nombre: unir", { exact: true })
     .click();
   await tarjeta
-    .getByText("Vincular producto existente", { exact: true })
+    .getByText("Ya lo tengo con otro nombre: unir", { exact: true })
     .click();
   await tarjeta
     .getByRole("combobox", { name: "Añadir producto", exact: true })
     .focus();
   await tarjeta.getByRole("option", { name: /Faro Toyota/ }).click();
   await tarjeta
-    .getByRole("button", { name: "Vincular y completar", exact: true })
+    .getByRole("button", { name: /^Unir con Faro Toyota/ })
     .click();
   await expect
     .poll(
@@ -377,9 +383,9 @@ try {
   await expect(page.locator("article.producto")).toHaveCount(13);
   const directo = page.locator("article.producto").first();
   await directo
-    .getByText("Completar producto en inventario", { exact: true })
+    .getByText("Es nuevo: agregarlo al inventario", { exact: true })
     .click();
-  await directo.getByLabel("Stock físico actual", { exact: true }).fill("8");
+  await directo.getByLabel("Cuántas tienes hoy", { exact: true }).fill("8");
   await directo.getByLabel("Precio de venta USD", { exact: true }).fill("40");
   await directo
     .getByRole("button", { name: "Agregar al inventario", exact: true })
@@ -926,34 +932,25 @@ try {
   await expect(
     page.getByLabel("Cantidad fila 2", { exact: true }),
   ).toBeVisible();
-  // Producto que no está en el inventario: se agrega desde el mismo buscador y se vende.
+  // Producto que no está en el inventario: se vende igual y queda en «Productos por revisar».
   await page.goto(base + "/facturacion");
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole("combobox", { name: "Vender un producto" })
     .fill("Antena Milan");
   await expect(page.getByText("No está en el inventario.")).toBeVisible();
-  await page
-    .getByRole("button", { name: /Agregar «Antena Milan» al inventario/ })
-    .click();
-  const alta = page.getByRole("form", { name: "Agregar producto al inventario" });
-  await expect(alta.getByLabel("Nombre")).toHaveValue("Antena Milan");
-  await alta.getByLabel("Precio USD").fill("12");
-  await alta.getByLabel(/Cuántas tienes en/).fill("3");
   await page.screenshot({ path: "/tmp/alexmar-vender-nuevo-390.png" });
-  await alta.getByRole("button", { name: "Guardar y vender" }).click();
-  await page.waitForURL(/\/facturacion\/nueva\?producto=/);
+  await page
+    .getByRole("button", { name: /Vender «Antena Milan» aunque no esté/ })
+    .click();
+  await page.waitForURL(/\/facturacion\/nueva\?nombre=/);
   await expect(
     page.getByRole("combobox", {
       name: "Producto o servicio fila 1",
       exact: true,
     }),
   ).toHaveValue("Antena Milan");
-  {
-    const e = JSON.parse(await readFile(stateFile, "utf8"));
-    const milan = e.productos.find((a) => a.nombre === "Antena Milan");
-    expect(milan?.disponible).toBe("3");
-  }
+  await expect(page.getByText("Pendiente de inventario").first()).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1000 });
   // Gastos del negocio: se anotan desde Ventas y restan en caja.
   await page.goto(base + "/facturacion");
@@ -1025,7 +1022,7 @@ try {
   ).toBe(403);
   await page.goto(base + "/inventario/pendientes");
   await expect(
-    page.getByRole("heading", { name: "Productos sin cargar", exact: true }),
+    page.getByRole("heading", { name: "Productos por revisar", exact: true }),
   ).toHaveCount(0);
   expect(errores).toEqual([]);
   console.log(

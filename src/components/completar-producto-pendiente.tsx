@@ -59,62 +59,13 @@ export function CompletarProductoPendiente({
     }
   }
   return (
-    <details>
-      <summary>Completar producto en inventario</summary>
-      <p className="muted">
-        Completa el producto aquí. La cantidad es la que tienes físicamente hoy;
-        el precio cobrado en la venta se conserva.
-      </p>
-      <form className="formulario" onSubmit={crear}>
-        <label>
-          Nombre del producto
-          <input
-            name="nombre"
-            required
-            minLength={2}
-            maxLength={200}
-            defaultValue={nombre}
-          />
-        </label>
-        <label>
-          Stock físico actual
-          <input
-            name="stock"
-            inputMode="decimal"
-            required
-            placeholder="Unidades que tienes hoy"
-          />
-        </label>
-        <label>
-          Precio de venta USD
-          <input
-            name="precio"
-            inputMode="decimal"
-            required
-            defaultValue={precio}
-          />
-        </label>
-        <label>
-          Costo USD (opcional)
-          <input name="costo" inputMode="decimal" />
-        </label>
-        <label>
-          Referencia (opcional)
-          <input name="referencia" maxLength={100} />
-        </label>
-        <label>
-          Categoría (opcional)
-          <input name="categoria" maxLength={100} />
-        </label>
-        <button disabled={ocupado}>
-          {ocupado ? "Guardando…" : "Agregar al inventario"}
-        </button>
-      </form>
+    <div className="revisar-producto">
       <details>
-        <summary>Vincular producto existente</summary>
-        <p>
-          Si ya existe en el catálogo, selecciona el registro para evitar
-          duplicados.
+        <summary>Ya lo tengo con otro nombre: unir</summary>
+        <p className="muted">
+          Busca el producto como está en tu inventario. Al unir, «{nombre}»
+          queda guardado como otro nombre de ese producto y la próxima vez el
+          buscador lo encuentra.
         </p>
         <Busqueda
           tipo="productos"
@@ -125,22 +76,74 @@ export function CompletarProductoPendiente({
         {elegido && (
           <>
             <p>
-              Seleccionado: <strong>{elegido.nombre}</strong> ·{" "}
+              Elegido: <strong>{elegido.nombre}</strong> ·{" "}
               <Link href={"/inventario/" + elegido.id}>
                 Ver inventario y existencias
               </Link>
             </p>
             <button type="button" disabled={ocupado} onClick={vincular}>
-              {ocupado ? "Vinculando…" : "Vincular y completar"}
+              {ocupado ? "Uniendo…" : "Unir con " + elegido.nombre}
             </button>
           </>
         )}
+      </details>
+      <details>
+        <summary>Es nuevo: agregarlo al inventario</summary>
+        <p className="muted">
+          La cantidad es la que tienes físicamente hoy; el precio cobrado en la
+          venta se conserva.
+        </p>
+        <form className="formulario" onSubmit={crear}>
+          <label>
+            Nombre del producto
+            <input
+              name="nombre"
+              required
+              minLength={2}
+              maxLength={200}
+              defaultValue={nombre}
+            />
+          </label>
+          <label>
+            Cuántas tienes hoy
+            <input
+              name="stock"
+              inputMode="decimal"
+              required
+              placeholder="Unidades que tienes hoy"
+            />
+          </label>
+          <label>
+            Precio de venta USD
+            <input
+              name="precio"
+              inputMode="decimal"
+              required
+              defaultValue={precio}
+            />
+          </label>
+          <label>
+            Costo USD (opcional)
+            <input name="costo" inputMode="decimal" />
+          </label>
+          <label>
+            Referencia (opcional)
+            <input name="referencia" maxLength={100} />
+          </label>
+          <label>
+            Categoría (opcional)
+            <input name="categoria" maxLength={100} />
+          </label>
+          <button disabled={ocupado}>
+            {ocupado ? "Guardando…" : "Agregar al inventario"}
+          </button>
+        </form>
       </details>
       {error && (
         <p className="aviso" role="alert">
           {error}
         </p>
       )}
-    </details>
+    </div>
   );
 }

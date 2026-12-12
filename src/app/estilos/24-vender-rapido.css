@@ -81,23 +81,19 @@
   color: var(--acento);
   justify-content: flex-start;
 }
-.vender-alta {
+.revisar-producto {
   display: grid;
   gap: 8px;
-  padding: 6px;
 }
-.vender-alta label {
-  display: grid;
-  gap: 4px;
+.revisar-producto > details > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ventas-revisar {
+  margin: 0 0 10px;
   font-size: 14px;
 }
-.vender-alta-fila {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.vender-alta .acciones {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+.ventas-revisar a {
+  color: var(--acento);
+  font-weight: 600;
 }

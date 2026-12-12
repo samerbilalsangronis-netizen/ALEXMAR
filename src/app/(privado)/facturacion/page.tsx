@@ -116,15 +116,24 @@ export default async function Ventas({
   const vista = vistaValida(p.v);
   const rango = periodo(vista, p.f, hoy);
   const q = (p.q || "").slice(0, 100);
-  const { data, error } = await db.rpc("control_ventas", {
-    p: {
-      desde: rango.desde,
-      hasta: rango.hasta,
-      tienda: filtroTienda === "todas" ? "" : filtroTienda,
-      q,
-    },
-  });
+  const [{ data, error }, porRevisar] = await Promise.all([
+    db.rpc("control_ventas", {
+      p: {
+        desde: rango.desde,
+        hasta: rango.hasta,
+        tienda: filtroTienda === "todas" ? "" : filtroTienda,
+        q,
+      },
+    }),
+    // Productos vendidos que no estaban en el inventario (solo el administrador los revisa).
+    perfil.rol === "administrador"
+      ? db.rpc("listar_productos_sin_cargar", { p_pagina: 1 })
+      : Promise.resolve({ data: null }),
+  ]);
   if (error) throw new Error(error.message);
+  const revisar = Number(
+    (porRevisar.data as { total?: number } | null)?.total || 0,
+  );
   const d = data as Control;
   const r = d.resumen;
   const enlace = (cambios: Record<string, string>) => {
@@ -162,6 +171,16 @@ export default async function Ventas({
         </p>
       )}
       <VenderRapido tienda={nombreTienda(actual)} />
+      {revisar > 0 && (
+        <p className="ventas-revisar">
+          <Link href="/inventario/pendientes">
+            {revisar === 1
+              ? "1 producto vendido no está en el inventario: revisar"
+              : revisar +
+                " productos vendidos no están en el inventario: revisar"}
+          </Link>
+        </p>
+      )}
 
       <section className="ventas-barra">
         <div className="ventas-dia">
