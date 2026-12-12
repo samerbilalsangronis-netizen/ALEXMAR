@@ -1,0 +1,117 @@
+/* Asistente por voz «Alex»: botones grandes para usarlo en el teléfono o en un aparato fijo. */
+.asistente {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+}
+.asistente-mic {
+  display: grid;
+  gap: 14px;
+}
+.asistente-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.asistente-hablar {
+  min-height: 72px;
+  min-width: 180px;
+  font-size: 1.15rem;
+  border-radius: 999px;
+}
+.asistente-hablar.activo,
+.asistente-botones .secundario.activo {
+  background: var(--verde);
+  color: #fff;
+  border-color: var(--verde);
+  animation: asistente-pulso 1.4s ease-in-out infinite;
+}
+@keyframes asistente-pulso {
+  50% {
+    box-shadow: 0 0 0 10px #16745b22;
+  }
+}
+.asistente-escribir {
+  display: flex;
+  gap: 8px;
+}
+.asistente-escribir input {
+  flex: 1;
+  min-width: 0;
+}
+.asistente-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.asistente-lista li,
+.asistente-opcion {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+}
+.asistente-lista li span,
+.asistente-opcion span {
+  flex: 1;
+}
+.asistente-lista strong {
+  font-size: 1.15rem;
+}
+.asistente-opcion {
+  cursor: pointer;
+  margin-top: 6px;
+}
+.asistente-opcion:has(input:checked) {
+  border-color: var(--acento);
+  background: var(--acento-suave);
+}
+.asistente-confirmar fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.asistente-confirmar legend {
+  font-weight: 650;
+}
+.asistente-datos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.asistente-datos label {
+  display: grid;
+  gap: 4px;
+}
+.asistente-nota {
+  grid-column: 1 / -1;
+}
+.asistente-si {
+  min-height: 56px;
+  font-size: 1.05rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .asistente-hablar.activo,
+  .asistente-botones .secundario.activo {
+    animation: none;
+  }
+}
+.asistente label.asistente-opcion {
+  display: flex;
+  flex-direction: row;
+  text-align: left;
+  justify-items: start;
+}
+.asistente label.asistente-opcion input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+}

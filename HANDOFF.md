@@ -13,6 +13,13 @@
 - **Pendiente con el propietario:** (1) conciliación de abonos del corte del sistema anterior: se le pidió confirmar si los saldos cuadran; (2) él revisa si unir Rendimiento y Reportes (Reportes aún dice que compras/proveedores «no están disponibles», texto viejo); (3) «Importar archivos» quedó al final de Configuración.
 - **Historial:** entregas hasta el 2026-11-26 en [docs/historial](docs/historial/HANDOFF_hasta_2026-11-26.md). Decisiones vigentes en DECISIONES.md.
 
+## Asistente por voz «Alex» (parte 1 de 2) · 2026-12-12
+
+- Menú «Asistente Alex» (`/asistente`, solo administración y ventas). Botón «Hablar» (dictado del navegador, es-VE) y botón «Escuchar «Alex» siempre» (escucha continua mientras la pantalla esté abierta; se reenciende sola y pide mantener la pantalla encendida). También se puede escribir la orden.
+- `POST /api/asistente` entiende la frase y busca cliente/producto con `buscar_clientes`/`buscar_productos`. No guarda nada. Con `ANTHROPIC_API_KEY` en Vercel usa Claude (`claude-haiku-5-5`, herramienta «orden», 12 s de espera); sin clave o si falla usa reglas sencillas (`src/lib/asistente.ts`, «modo de prueba»).
+- Órdenes: «precio» (muestra y dice el precio) y «cargar» (tarjeta para elegir cliente y producto, cantidad, precio y nota; «Confirmar y cargar» usa `/api/facturacion/rapida` a crédito, abono 0). La nota («Lo llevó su hija») va como separador de la línea en la hoja del cliente. Con «Alex» siempre activo: «Alex, confirma» / «Alex, cancela».
+- Sin SQL. Pendiente parte 2: app Android con palabra de activación para escuchar con la app cerrada (Redmi Note 8 fijo).
+
 ## Enviar una nota por WhatsApp como imagen · 2026-12-12
 
 - Cada tarjeta de Notas tiene «Enviar como imagen». La nota se dibuja en el navegador (`src/components/compartir-nota.tsx`, cálculo de líneas en `src/lib/nota-imagen.ts`) como PNG de 1080 px de ancho con logo, fecha, título, colores, resaltados y stickers. No pasa por el servidor ni guarda nada; no lleva SQL.
