@@ -11,10 +11,12 @@ import {
   Truck,
   ChartNoAxesCombined,
   ChevronRight,
+  Mic,
 } from "lucide-react";
 const enlaces = [
   ["/panel", "Rendimiento", LayoutDashboard, "todos"],
   ["/facturacion", "Ventas", FileText, "ventas"],
+  ["/asistente", "Asistente Alex", Mic, "ventas"],
   ["/inventario", "Inventario", Package, "todos"],
   ["/proveedores", "Proveedores", Truck, "inventario"],
   ["/clientes", "Clientes", Users, "ventas"],
