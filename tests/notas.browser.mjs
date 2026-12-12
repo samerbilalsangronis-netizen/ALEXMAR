@@ -299,6 +299,68 @@ try {
     .click();
   await expect(anterior).toHaveCount(0);
   expect(JSON.parse(await readFile(estadoFile, "utf8"))).toHaveLength(1);
+  // Enviar la nota como imagen (PNG, no PDF): vista previa y descarga.
+  const pedido = {
+    id: "88888888-8888-4888-8888-888888888888",
+    titulo: "Pedido para el cliente",
+    contenido:
+      "ALEXMAR_NOTA_V1\n" +
+      JSON.stringify({
+        version: 1,
+        fragmentos: [
+          { texto: "📌 Productos apartados", negrita: true },
+          {
+            texto:
+              "\n• 2 faros LED H4 6000K\n• 1 tapa de gasolina Tritón\n• Juego de alfombras ",
+          },
+          { texto: "negras", negrita: true },
+          { texto: "\n\nTotal: ", negrita: true },
+          { texto: "$85", color: "#b42318", fondo: "#fff1a8", negrita: true },
+          {
+            texto: "\nRetira el sábado en la tienda de Tovar ✅",
+            cursiva: true,
+            subrayado: true,
+          },
+        ],
+      }),
+  };
+  await writeFile(
+    estadoFile,
+    JSON.stringify([pedido, ...JSON.parse(await readFile(estadoFile, "utf8"))]),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + ruta);
+  const tarjetaPedido = page.locator("article.nota").filter({
+    has: page.getByRole("heading", { name: "Pedido para el cliente" }),
+  });
+  await tarjetaPedido
+    .getByRole("button", { name: "Enviar como imagen", exact: true })
+    .click();
+  const vistaImagen = page.getByRole("dialog", {
+    name: "Enviar nota como imagen",
+    exact: true,
+  });
+  const imagen = vistaImagen.getByRole("img", { name: /Vista previa/ });
+  await expect(imagen).toBeVisible();
+  expect(await imagen.evaluate((i) => i.naturalWidth)).toBe(1080);
+  const png = await imagen.evaluate(async (i) =>
+    Array.from(new Uint8Array(await (await fetch(i.src)).arrayBuffer())),
+  );
+  await writeFile(
+    join(repo, "test-results", "nota-imagen.png"),
+    Buffer.from(png),
+  );
+  await page.screenshot({
+    path: join(repo, "test-results", "nota-imagen-dialogo-390.png"),
+  });
+  const descarga = page.waitForEvent("download");
+  await vistaImagen.getByRole("button", { name: /Descargar imagen/ }).click();
+  expect((await descarga).suggestedFilename()).toBe(
+    "nota-pedido-para-el-cliente.png",
+  );
+  await vistaImagen
+    .getByRole("button", { name: "Cerrar", exact: true })
+    .click();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto(base + "/notas?nueva=1");
@@ -325,7 +387,7 @@ try {
   expect(await readFile(estadoFile, "utf8")).toBe(antes);
   if (errores.length) throw new Error(errores.join("\\n"));
   console.log(
-    "Notas: nueva hoja, formato, colores/resaltado, sticker, error sin pérdida, persistencia/reapertura, edición sin duplicar, pegado seguro, permisos y 1440/390 claro/oscuro. Backend simulado.",
+    "Notas: imagen para WhatsApp, nueva hoja, formato, colores/resaltado, sticker, error sin pérdida, persistencia/reapertura, edición sin duplicar, pegado seguro, permisos y 1440/390 claro/oscuro. Backend simulado.",
   );
 } finally {
   await browser?.close();

@@ -7,6 +7,7 @@ import { type Pagina, pagina } from "@/lib/formatos";
 import { Cabecera, Paginacion, Avisos } from "@/components/comunes";
 import { ContenidoNota } from "@/components/contenido-nota";
 import { EliminarNota } from "@/components/eliminar-nota";
+import { CompartirNota } from "@/components/compartir-nota";
 import { EditorNota } from "@/components/editor-nota";
 type Nota = { id: string; titulo: string; contenido: string };
 export default async function Notas({
@@ -81,6 +82,7 @@ export default async function Notas({
             >
               <FilePenLine size={16} aria-hidden="true" /> Abrir y editar
             </Link>
+            <CompartirNota titulo={n.titulo} contenido={n.contenido} />
             <EliminarNota id={n.id} titulo={n.titulo} />
           </article>
         ))}
