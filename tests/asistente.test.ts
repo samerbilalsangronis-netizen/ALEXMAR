@@ -11,8 +11,10 @@ import {
   fraseSaldo,
   interpretarSinIA,
   limpiarOrden,
+  ordenDeGemini,
   ordenDeRespuesta,
   peticionClaude,
+  peticionGemini,
   respuestaVoz,
   textoTrasPalabra,
 } from "../src/lib/asistente";
@@ -148,6 +150,52 @@ test("asistente: la respuesta de la IA se valida antes de usarla", () => {
   const p = peticionClaude("x".repeat(900));
   assert.equal(p.messages[0].content.length, 500);
   assert.deepEqual(p.tool_choice, { type: "tool", name: "orden" });
+});
+
+test("asistente: con Google Gemini pide JSON y valida la respuesta", () => {
+  const p = peticionGemini("x".repeat(900));
+  assert.equal(p.contents[0].parts[0].text.length, 500);
+  assert.equal(p.generationConfig.responseMimeType, "application/json");
+  assert.deepEqual(p.generationConfig.responseSchema.properties.accion.enum, [
+    "precio",
+    "cargar",
+    "cuenta",
+    "desconocido",
+  ]);
+  assert.match(p.systemInstruction.parts[0].text, /en JSON/);
+  const r = {
+    candidates: [
+      {
+        content: {
+          parts: [
+            {
+              text: JSON.stringify({
+                accion: "cuenta",
+                producto: "",
+                cantidad: "1",
+                cliente: "Armando Rujano",
+                nota: "",
+              }),
+            },
+          ],
+        },
+      },
+    ],
+  };
+  assert.deepEqual(ordenDeGemini(r), {
+    accion: "cuenta",
+    producto: "",
+    cantidad: "1",
+    cliente: "Armando Rujano",
+    nota: "",
+  });
+  assert.equal(
+    ordenDeGemini({
+      candidates: [{ content: { parts: [{ text: "no es json" }] } }],
+    }).accion,
+    "desconocido",
+  );
+  assert.equal(ordenDeGemini({}).accion, "desconocido");
 });
 
 test("asistente: confirmar o cancelar con la voz y precio hablado", () => {

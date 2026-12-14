@@ -336,6 +336,55 @@ export function ordenDeRespuesta(r: unknown): Orden {
   return limpiarOrden(uso?.input);
 }
 
+/** Modelo de Google Gemini por defecto (el más económico, con nivel gratuito). */
+export const MODELO_GEMINI = "gemini-2.5-flash-lite";
+
+/** Cuerpo de la petición a la API de Google Gemini (generateContent con respuesta JSON). */
+export function peticionGemini(frase: string) {
+  const p = HERRAMIENTA_ORDEN.input_schema.properties;
+  return {
+    systemInstruction: {
+      parts: [
+        {
+          text: INSTRUCCIONES.replace('con la herramienta "orden"', "en JSON"),
+        },
+      ],
+    },
+    contents: [{ role: "user", parts: [{ text: frase.slice(0, 500) }] }],
+    generationConfig: {
+      temperature: 0,
+      maxOutputTokens: 300,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: "OBJECT",
+        properties: {
+          accion: { type: "STRING", enum: [...p.accion.enum] },
+          producto: { type: "STRING" },
+          cantidad: { type: "STRING" },
+          cliente: { type: "STRING" },
+          nota: { type: "STRING" },
+        },
+        required: [...HERRAMIENTA_ORDEN.input_schema.required],
+      },
+    },
+  };
+}
+
+/** Extrae la orden de la respuesta de Gemini (texto JSON en la primera parte). */
+export function ordenDeGemini(r: unknown): Orden {
+  const partes = (
+    r as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] }
+  )?.candidates?.[0]?.content?.parts;
+  const t = Array.isArray(partes)
+    ? partes.map((x) => (typeof x?.text === "string" ? x.text : "")).join("")
+    : "";
+  try {
+    return limpiarOrden(JSON.parse(t));
+  } catch {
+    return { ...ORDEN_VACIA };
+  }
+}
+
 /** "sí, confirma" / "cancela" dichos con la tarjeta abierta. */
 export function respuestaVoz(frase: string): "confirmar" | "cancelar" | null {
   const n = normalizar(frase);

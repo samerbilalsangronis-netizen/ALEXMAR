@@ -4,13 +4,52 @@ import { conexion } from "@/lib/supabase";
 import {
   busquedasRespaldo,
   interpretarSinIA,
+  MODELO_GEMINI,
+  ordenDeGemini,
   ordenDeRespuesta,
   peticionClaude,
+  peticionGemini,
   type Orden,
 } from "@/lib/asistente";
 
-/** Pide a Claude que entienda la frase. Devuelve null si no hay clave o si falla. */
+/** Pide a Google Gemini que entienda la frase. Devuelve null si falla. */
+async function interpretarConGemini(
+  frase: string,
+  clave: string,
+): Promise<Orden | null> {
+  const modelo = (process.env.GEMINI_MODEL || MODELO_GEMINI).replace(
+    /[^a-z0-9.\-]/gi,
+    "",
+  );
+  try {
+    const r = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-goog-api-key": clave,
+        },
+        body: JSON.stringify(peticionGemini(frase)),
+        signal: AbortSignal.timeout(12000),
+        cache: "no-store",
+      },
+    );
+    if (!r.ok) return null;
+    return ordenDeGemini(await r.json());
+  } catch {
+    return null;
+  }
+}
+
+/** Hay IA si existe una clave: primero Google Gemini, luego Claude. */
+const hayClaveIA = () =>
+  Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY);
+
+/** Pide a la IA configurada que entienda la frase. Devuelve null si no hay clave o si falla. */
 async function interpretarConIA(frase: string): Promise<Orden | null> {
+  if (process.env.GEMINI_API_KEY)
+    return interpretarConGemini(frase, process.env.GEMINI_API_KEY);
   const clave = process.env.ANTHROPIC_API_KEY;
   if (!clave) return null;
   try {
@@ -62,11 +101,7 @@ export async function POST(req: NextRequest) {
       );
     const conIA = await interpretarConIA(frase);
     const orden = conIA ?? interpretarSinIA(frase);
-    const modo = conIA
-      ? "ia"
-      : process.env.ANTHROPIC_API_KEY
-        ? "respaldo"
-        : "prueba";
+    const modo = conIA ? "ia" : hayClaveIA() ? "respaldo" : "prueba";
     // Solo lectura: las mismas búsquedas que usa la pantalla de Ventas.
     const buscar = async (fn: string, q: string) => {
       if (!q) return [] as Record<string, unknown>[];
