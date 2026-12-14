@@ -1,5 +1,9 @@
 # HANDOFF · ALEXMAR
 
+## Eliminar productos pendientes de precio · 2026-12-14
+
+Pedido: botón para eliminar productos desde «Pendientes de precio» (Inventario con precio=sin). Sin SQL nuevo: reutiliza `papelera_producto` de SQL 027 (activo=false, recuperable en Productos repetidos → Papelera; motivo «Eliminado desde Inventario»). Solo administrador: la página pasa la acción `eliminarDesdeLista` a `ResultadosInventario`, que muestra «Eliminar» con confirmación en línea en las tarjetas sin precio y quita la tarjeta al confirmar. Verificación: 81 pruebas, typecheck, build y `tests/catalogo.browser.mjs` (ahora acepta CHROMIUM; caso administrador con cancelar/eliminar a 1440/390).
+
 ## Estado actual (leer primero) · 2026-12-11
 
 - **Base y despliegue:** Next.js 16 + Supabase nuevo + Vercel. SQL **001–029 aplicados** (030 nuevo, de la venta con varios productos y gastos; confirmar con el propietario): el propietario ejecutó la consulta de solo lectura `VERIFICAR_SQL_INSTALADOS.sql` (001–027 SÍ) y luego aplicó 028+029. SQL nuevo va en `supabase/migrations` con el número siguiente (031); el propietario prefiere un solo SQL combinado por entrega.
