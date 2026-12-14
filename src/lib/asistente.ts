@@ -703,6 +703,16 @@ export function ordenDeGemini(r: unknown): Orden {
   }
 }
 
+/** "me repites", "repítelo", "otra vez", "qué dijiste": volver a decir la última respuesta. */
+export function esRepetir(frase: string): boolean {
+  let n = normalizar(frase);
+  const tras = textoTrasPalabra(n);
+  if (tras !== null) n = tras;
+  return /^(?:me |nos )?(?:repite|repites|repitelo|repitemelo|repetir|repiteme|repitas|puedes repetir|podrias repetir|otra vez|de nuevo|que dijiste|como dijiste|no te escuche|no te oi)\b/.test(
+    n.replace(/^(?:por favor|disculpa|perdon)\s+/, ""),
+  );
+}
+
 /** "sí, confirma" / "cancela" dichos con la tarjeta abierta. */
 export function respuestaVoz(frase: string): "confirmar" | "cancelar" | null {
   const n = normalizar(frase);

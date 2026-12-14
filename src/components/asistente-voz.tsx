@@ -5,6 +5,7 @@ import { Mic, MicOff, Radio, Send } from "lucide-react";
 import {
   frasePrecio,
   fraseSaldo,
+  esRepetir,
   respuestaVoz,
   textoTrasPalabra,
   type Orden,
@@ -71,7 +72,10 @@ function crearReconocedor(): Reconocedor | null {
   return r;
 }
 
+// Lo último que dijo Alex, para "me repites".
+let ultimoDicho = "";
 function hablar(texto: string) {
+  ultimoDicho = texto;
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(texto);
@@ -120,6 +124,11 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
   const preguntar = useCallback(async (texto: string) => {
     const t = texto.trim();
     if (t.length < 2) return;
+    if (esRepetir(t)) {
+      setFrase(t);
+      hablar(ultimoDicho || "Todavía no te he dicho nada. Pídeme algo.");
+      return;
+    }
     setFrase(t);
     setError("");
     setHecho(null);

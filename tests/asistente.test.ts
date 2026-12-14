@@ -15,6 +15,7 @@ import {
   ordenDeRespuesta,
   peticionClaude,
   peticionGemini,
+  esRepetir,
   respuestaVoz,
   sacarMetodo,
   sacarMonto,
@@ -368,6 +369,23 @@ test("asistente: abonos, ventas de contado, gastos, hora y clima", () => {
     /con lluvia.*puede llover/,
   );
   assert.throws(() => textoClima({}, "Tovar"));
+});
+
+test("asistente: «me repites» vuelve a decir la última respuesta", () => {
+  for (const f of [
+    "me repites",
+    "Alex, repítelo",
+    "¿qué dijiste?",
+    "otra vez por favor",
+    "Alex me repites el precio",
+  ])
+    assert.equal(esRepetir(f), true, f);
+  for (const f of [
+    "precio del filtro",
+    "vende otra tapa",
+    "la cuenta de Armando",
+  ])
+    assert.equal(esRepetir(f), false, f);
 });
 
 test("asistente: confirmar o cancelar con la voz y precio hablado", () => {
