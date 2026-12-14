@@ -78,10 +78,6 @@ export default async function Panel({
             <span>Recepciones, deudas y contactos →</span>
           </Link>
         )}
-        <Link href="/reportes">
-          <strong>03 / Reportes</strong>
-          <span>Existencias y métricas del catálogo →</span>
-        </Link>
       </div>
     </>
   );

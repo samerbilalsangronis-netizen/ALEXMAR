@@ -9,7 +9,6 @@ import {
   FileText,
   Settings,
   Truck,
-  ChartNoAxesCombined,
   ChevronRight,
   Mic,
 } from "lucide-react";
@@ -20,7 +19,7 @@ const enlaces = [
   ["/inventario", "Inventario", Package, "todos"],
   ["/proveedores", "Proveedores", Truck, "inventario"],
   ["/clientes", "Clientes", Users, "ventas"],
-  ["/reportes", "Reportes", ChartNoAxesCombined, "todos"],
+  // Reportes oculto del menú por decisión del propietario (2026-12-14); la página /reportes sigue existiendo.
   ["/notas", "Notas", StickyNote, "admin"],
   ["/configuracion", "Configuración", Settings, "admin"],
 ] as const;
