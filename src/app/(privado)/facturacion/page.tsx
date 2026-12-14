@@ -288,11 +288,30 @@ export default async function Ventas({
         <>
           <section className="ventas-indicadores">
             <article className="ventas-entro">
-              <small>DINERO QUE ENTRÓ {queHoy.toUpperCase()}</small>
-              <strong>{monto(r.entro)}</strong>
-              <span>
-                Contado {monto(r.contado)} + abonos {monto(r.abonos)}
-              </span>
+              <div>
+                <small>DINERO QUE ENTRÓ {queHoy.toUpperCase()}</small>
+                <strong>{monto(r.entro)}</strong>
+                <span>
+                  Contado {monto(r.contado)} + abonos {monto(r.abonos)}
+                </span>
+              </div>
+              {/* Resumen del día a la derecha: ingresos, egresos y lo que queda. */}
+              <dl className="ventas-balance" aria-label={"Balance " + queHoy}>
+                <div>
+                  <dt>Ingresos</dt>
+                  <dd className="ventas-verde">{monto(r.entro)}</dd>
+                </div>
+                <div>
+                  <dt>Egresos</dt>
+                  <dd className="ventas-rojo">
+                    − {monto(Number(r.proveedores) + Number(r.gastos))}
+                  </dd>
+                </div>
+                <div className="ventas-balance-total">
+                  <dt>Queda</dt>
+                  <dd>{monto(r.queda)}</dd>
+                </div>
+              </dl>
             </article>
             <article>
               <small>CONTADO</small>

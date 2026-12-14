@@ -859,6 +859,10 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(base + "/facturacion");
     await expect(page.getByText(/DINERO QUE ENTRÓ/)).toBeVisible();
+    const balance = page.locator(".ventas-balance");
+    await expect(balance).toContainText("Ingresos");
+    await expect(balance).toContainText("Egresos");
+    await expect(balance).toContainText("Queda");
     await expect(
       page.getByRole("heading", { name: /Vendido de contado/ }),
     ).toBeVisible();

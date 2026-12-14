@@ -97,3 +97,58 @@
   color: var(--acento);
   font-weight: 600;
 }
+/* Ventas: balance del día (ingresos, egresos, queda) en la esquina derecha del recuadro verde */
+.ventas-indicadores .ventas-entro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.ventas-indicadores .ventas-entro > div {
+  display: grid;
+  gap: 2px;
+}
+.ventas-balance {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  min-width: 210px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+}
+.ventas-balance div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+}
+.ventas-balance dt {
+  color: var(--gris);
+}
+.ventas-balance dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ventas-balance .ventas-balance-total {
+  border-top: 1px solid var(--borde);
+  padding-top: 4px;
+  margin-top: 2px;
+}
+.ventas-balance .ventas-balance-total dd {
+  font-size: 16px;
+}
+.ventas-rojo {
+  color: #b3261e;
+}
+:root[data-tema="oscuro"] .ventas-rojo {
+  color: #f2a29b;
+}
+@media (max-width: 760px) {
+  .ventas-balance {
+    width: 100%;
+  }
+}
