@@ -124,3 +124,11 @@
 .asistente-cuenta li > strong {
   flex: 1;
 }
+.asistente-respuesta {
+  font-size: 1.25rem;
+  font-weight: 650;
+  margin: 6px 0;
+}
+.asistente-datos select {
+  width: 100%;
+}

@@ -9,8 +9,13 @@ import {
   textoTrasPalabra,
   type Orden,
 } from "@/lib/asistente";
-import { filasALineas } from "@/lib/venta-rapida";
+import { filasALineas, totalRapido } from "@/lib/venta-rapida";
 import { monto } from "@/lib/formatos";
+import { METODOS_PAGO } from "@/lib/pagos";
+import { registrarGasto } from "@/app/gastos-actions";
+
+/** Órdenes que guardan algo y por eso piden confirmar. */
+const GUARDAN: Orden["accion"][] = ["cargar", "abono", "venta", "gasto"];
 
 type Producto = {
   variante_id: string;
@@ -30,6 +35,8 @@ type Respuesta = {
   productos: Producto[];
   clientes: Cliente[];
   aproximado: boolean;
+  motivo?: string;
+  respuesta?: string;
   puede_cargar: boolean;
 };
 
@@ -83,7 +90,7 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
     [frase, setFrase] = useState(""),
     [ocupado, setOcupado] = useState(false),
     [error, setError] = useState(""),
-    [hecho, setHecho] = useState<{ texto: string; cliente: string } | null>(
+    [hecho, setHecho] = useState<{ texto: string; enlace?: string } | null>(
       null,
     ),
     [r, setR] = useState<Respuesta | null>(null),
@@ -91,11 +98,16 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
     [varianteId, setVarianteId] = useState(""),
     [cantidad, setCantidad] = useState("1"),
     [precio, setPrecio] = useState(""),
-    [nota, setNota] = useState("");
+    [nota, setNota] = useState(""),
+    [importe, setImporte] = useState(""),
+    [metodo, setMetodo] = useState("Efectivo"),
+    [concepto, setConcepto] = useState("");
   const rec = useRef<Reconocedor | null>(null),
     siempreRef = useRef(false),
     esperaOrden = useRef(0),
     pendiente = useRef<Respuesta | null>(null),
+    // Una clave por tarjeta: si se confirma dos veces no se guarda dos veces.
+    claveGuardado = useRef(""),
     confirmarRef = useRef<() => void>(() => {}),
     cancelarRef = useRef<() => void>(() => {}),
     bloqueo = useRef<{ release: () => Promise<void> } | null>(null);
@@ -129,7 +141,11 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
       setClienteId(c?.id || "");
       setCantidad(resp.orden.cantidad || "1");
       setNota(resp.orden.nota || "");
-      pendiente.current = resp.orden.accion === "cargar" ? resp : null;
+      setImporte(resp.orden.monto || "");
+      setMetodo(resp.orden.metodo || "Efectivo");
+      setConcepto(resp.orden.concepto || "");
+      claveGuardado.current = crypto.randomUUID();
+      pendiente.current = GUARDAN.includes(resp.orden.accion) ? resp : null;
       if (resp.orden.accion === "precio")
         hablar(
           p
@@ -142,6 +158,31 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
             ? `¿Cargo ${resp.orden.cantidad} ${p.nombre} a ${c.nombre}? Revisa y confirma.`
             : "Revisa el cliente y el producto en pantalla.",
         );
+      else if (resp.orden.accion === "inventario") {
+        const con = resp.productos.filter((x) => Number(x.disponible) > 0);
+        hablar(
+          resp.productos.length
+            ? `Encontré ${resp.productos.length} productos, ${con.length} con existencia.`
+            : "No encontré ese producto en el inventario.",
+        );
+      } else if (resp.orden.accion === "abono")
+        hablar(
+          c
+            ? `¿Registro un abono${resp.orden.monto ? " de " + resp.orden.monto + " dólares" : ""} a ${c.nombre}? Revisa y confirma.`
+            : "No encontré ese cliente.",
+        );
+      else if (resp.orden.accion === "venta")
+        hablar(
+          p
+            ? `¿Registro la venta de ${resp.orden.cantidad} ${p.nombre}? Revisa y confirma.`
+            : "No encontré ese producto en el inventario.",
+        );
+      else if (resp.orden.accion === "gasto")
+        hablar(
+          `¿Registro un gasto${resp.orden.monto ? " de " + resp.orden.monto + " dólares" : ""}${resp.orden.concepto ? " en " + resp.orden.concepto : ""}? Revisa y confirma.`,
+        );
+      else if (resp.orden.accion === "hora" || resp.orden.accion === "clima")
+        hablar(resp.respuesta || "No tengo ese dato ahora.");
       else if (resp.orden.accion === "cuenta")
         hablar(
           c
@@ -150,7 +191,7 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         );
       else
         hablar(
-          "No entendí. Puedes pedir un precio, la cuenta de un cliente o cargar algo a un cliente.",
+          "No entendí. Puedes pedir precios, inventario, la cuenta de un cliente, cargar, abonar, vender o registrar un gasto.",
         );
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo entender.");
@@ -265,12 +306,22 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
   const producto = r?.productos.find((p) => p.variante_id === varianteId),
     cliente = r?.clientes.find((c) => c.id === clienteId);
 
-  async function confirmar() {
-    if (!r || !producto || !cliente || ocupado) return;
-    setError("");
-    setOcupado(true);
-    try {
-      const lineas = filasALineas([
+  async function guardar(): Promise<{ texto: string; enlace?: string }> {
+    if (!r) throw new Error("No hay nada que guardar.");
+    const id = claveGuardado.current;
+    const enviar = async (url: string, cuerpo: unknown) => {
+      const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cuerpo),
+        }),
+        d = await res.json();
+      if (!res.ok) throw new Error(d.error || "No se pudo guardar.");
+      return d;
+    };
+    const linea = () => {
+      if (!producto) throw new Error("Elige el producto.");
+      return filasALineas([
         {
           clave: "1",
           cantidad,
@@ -279,37 +330,113 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
           variante_id: producto.variante_id,
           tipo: "producto",
         },
-      ]).map((l) =>
-        nota.trim() ? { ...l, seccion: nota.trim().slice(0, 120) } : l,
-      );
-      const res = await fetch("/api/facturacion/rapida", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: crypto.randomUUID(),
-            version: 0,
-            cliente_id: cliente.id,
-            condicion: "credito",
-            moneda: "USD",
-            descuento: "0",
-            abono: "0",
-            metodo_pago: "",
-            lineas,
-            observaciones: "",
-            permite_gratis: false,
-          }),
-        }),
-        d = await res.json();
-      if (!res.ok) throw new Error(d.error || "No se pudo cargar.");
-      setHecho({
-        texto: `Listo: ${cantidad} × ${producto.nombre} cargado a ${cliente.nombre}.`,
-        cliente: cliente.id,
-      });
-      hablar(`Listo, cargado a ${cliente.nombre}.`);
+      ]);
+    };
+    const usd = importe.trim().replace(",", ".");
+    switch (r.orden.accion) {
+      case "cargar": {
+        if (!cliente) throw new Error("Elige el cliente.");
+        const lineas = linea().map((l) =>
+          nota.trim() ? { ...l, seccion: nota.trim().slice(0, 120) } : l,
+        );
+        await enviar("/api/facturacion/rapida", {
+          id,
+          version: 0,
+          cliente_id: cliente.id,
+          condicion: "credito",
+          moneda: "USD",
+          descuento: "0",
+          abono: "0",
+          metodo_pago: "",
+          lineas,
+          observaciones: "",
+          permite_gratis: false,
+        });
+        return {
+          texto: `Listo: ${cantidad} × ${producto!.nombre} cargado a ${cliente.nombre}.`,
+          enlace: "/clientes/" + cliente.id,
+        };
+      }
+      case "venta": {
+        const lineas = linea();
+        await enviar("/api/facturacion/rapida", {
+          id,
+          version: 0,
+          cliente_id: null,
+          cliente_contado: {
+            nombre: "",
+            documento: "",
+            telefono: "",
+            direccion: "",
+          },
+          condicion: "contado",
+          moneda: "USD",
+          descuento: "0",
+          abono: totalRapido(lineas),
+          metodo_pago: metodo,
+          lineas,
+          observaciones: "",
+          permite_gratis: false,
+        });
+        return {
+          texto: `Listo: venta de ${cantidad} × ${producto!.nombre} por ${monto(totalRapido(lineas))} (${metodo}).`,
+          enlace: "/facturacion",
+        };
+      }
+      case "abono": {
+        if (!cliente) throw new Error("Elige el cliente.");
+        if (!/^[0-9]{1,12}(\.[0-9]{1,2})?$/.test(usd) || !(Number(usd) > 0))
+          throw new Error("Escribe el monto del abono.");
+        await enviar("/api/clientes/abonar", {
+          id,
+          cliente_id: cliente.id,
+          monto: usd,
+          metodo,
+          moneda: "USD",
+          saldo_esperado: cliente.saldo ?? "0",
+          confirmado: true,
+        });
+        return {
+          texto: `Listo: abono de ${monto(usd)} (${metodo}) a ${cliente.nombre}.`,
+          enlace: "/clientes/" + cliente.id,
+        };
+      }
+      case "gasto": {
+        if (!/^[0-9]{1,12}(\.[0-9]{1,2})?$/.test(usd) || !(Number(usd) > 0))
+          throw new Error("Escribe el monto del gasto.");
+        if (concepto.trim().length < 2)
+          throw new Error("Escribe en qué fue el gasto.");
+        const g = await registrarGasto({
+          id,
+          monto: usd,
+          concepto: concepto.trim().slice(0, 120),
+          metodo,
+        });
+        if (g.error) throw new Error(g.error);
+        return {
+          texto: `Listo: gasto de ${monto(usd)} en ${concepto.trim()} (${metodo}).`,
+          enlace: "/facturacion",
+        };
+      }
+      default:
+        throw new Error("No hay nada que guardar.");
+    }
+  }
+
+  async function confirmar() {
+    if (!r || ocupado) return;
+    setError("");
+    setOcupado(true);
+    try {
+      const listo = await guardar();
+      setHecho(listo);
+      hablar(listo.texto.replace(/^Listo: /, "Listo, "));
       setR(null);
       pendiente.current = null;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo cargar.");
+      const m = e instanceof Error ? e.message : "No se pudo guardar.";
+      setError(m);
+      hablar("No se pudo guardar. " + m);
     } finally {
       setOcupado(false);
     }
@@ -319,6 +446,35 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
     pendiente.current = null;
     hablar("Cancelado.");
   }
+
+  const selectorMetodo = (
+    <label>
+      Método de pago
+      <select value={metodo} onChange={(e) => setMetodo(e.target.value)}>
+        {METODOS_PAGO.map((m) => (
+          <option key={m}>{m}</option>
+        ))}
+      </select>
+    </label>
+  );
+  const botonesConfirmar = (texto: string, listo: boolean) => (
+    <div className="acciones">
+      <button
+        type="button"
+        className="boton asistente-si"
+        disabled={ocupado || !r?.puede_cargar || !listo}
+        onClick={() => void confirmar()}
+      >
+        {texto}
+      </button>
+      <button type="button" className="boton secundario" onClick={cancelar}>
+        Cancelar
+      </button>
+    </div>
+  );
+  const soloAdmin = !r?.puede_cargar && (
+    <p className="aviso">Solo administración puede guardar esto.</p>
+  );
   confirmarRef.current = () => void confirmar();
   cancelarRef.current = cancelar;
 
@@ -394,7 +550,13 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
       {hecho && (
         <p className="exito">
           {hecho.texto}{" "}
-          <Link href={"/clientes/" + hecho.cliente}>Ver cuenta</Link>
+          {hecho.enlace && (
+            <Link href={hecho.enlace}>
+              {hecho.enlace.startsWith("/clientes")
+                ? "Ver cuenta"
+                : "Ver en Ventas"}
+            </Link>
+          )}
         </p>
       )}
 
@@ -403,6 +565,38 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
           Modo de prueba: todavía no está la clave de la inteligencia
           artificial, así que entiende solo frases sencillas.
         </p>
+      )}
+
+      {r?.modo === "respaldo" && (
+        <p className="muted asistente-modo">
+          La inteligencia artificial no respondió esta vez, así que usé el modo
+          sencillo.{r.motivo ? ` (${r.motivo})` : ""}
+        </p>
+      )}
+
+      {r?.orden.accion === "inventario" && (
+        <section className="panel">
+          <h2>En inventario: {r.orden.producto}</h2>
+          {r.productos.length ? (
+            <ul className="asistente-lista">
+              {r.productos.map((p) => (
+                <li key={p.variante_id}>
+                  <span>{p.nombre}</span>
+                  <strong>
+                    {Number(p.disponible) > 0
+                      ? `Hay ${Number(p.disponible)}`
+                      : "Agotado"}
+                  </strong>
+                  <small className="muted">
+                    {p.precio === null ? "Sin precio" : monto(p.precio)}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No encontré ese producto en el inventario.</p>
+          )}
+        </section>
       )}
 
       {r?.aproximado && (
@@ -572,12 +766,163 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         </section>
       )}
 
+      {(r?.orden.accion === "hora" || r?.orden.accion === "clima") && (
+        <section className="panel">
+          <h2>{r.orden.accion === "hora" ? "La hora" : "El clima"}</h2>
+          <p className="asistente-respuesta">{r.respuesta}</p>
+          {r.orden.accion === "clima" && (
+            <small className="muted">Datos: MET Norway (yr.no)</small>
+          )}
+        </section>
+      )}
+
+      {r?.orden.accion === "abono" && (
+        <section className="panel asistente-confirmar">
+          <h2>¿Registrar un abono?</h2>
+          {soloAdmin}
+          <fieldset disabled={ocupado || !r.puede_cargar}>
+            <legend>
+              Cliente{r.orden.cliente ? ` (dijiste «${r.orden.cliente}»)` : ""}
+            </legend>
+            {r.clientes.length ? (
+              r.clientes.map((c) => (
+                <label key={c.id} className="asistente-opcion">
+                  <input
+                    type="radio"
+                    name="cliente-abono"
+                    checked={clienteId === c.id}
+                    onChange={() => setClienteId(c.id)}
+                  />
+                  <span>{c.nombre}</span>
+                  <small className="muted">
+                    {c.saldo == null
+                      ? ""
+                      : Number(c.saldo) > 0
+                        ? "Debe " + monto(c.saldo)
+                        : "Sin deuda"}
+                  </small>
+                </label>
+              ))
+            ) : (
+              <p>
+                No encontré ese cliente. Dilo de nuevo con nombre y apellido.
+              </p>
+            )}
+          </fieldset>
+          <div className="asistente-datos">
+            <label>
+              Monto USD
+              <input
+                inputMode="decimal"
+                value={importe}
+                onChange={(e) => setImporte(e.target.value)}
+                placeholder="0,00"
+              />
+            </label>
+            {selectorMetodo}
+          </div>
+          {botonesConfirmar(
+            "Confirmar abono",
+            Boolean(cliente && importe.trim()),
+          )}
+        </section>
+      )}
+
+      {r?.orden.accion === "venta" && (
+        <section className="panel asistente-confirmar">
+          <h2>¿Registrar una venta de contado?</h2>
+          {soloAdmin}
+          <fieldset disabled={ocupado || !r.puede_cargar}>
+            <legend>
+              Producto
+              {r.orden.producto ? ` (dijiste «${r.orden.producto}»)` : ""}
+            </legend>
+            {r.productos.length ? (
+              r.productos.map((p) => (
+                <label key={p.variante_id} className="asistente-opcion">
+                  <input
+                    type="radio"
+                    name="producto-venta"
+                    checked={varianteId === p.variante_id}
+                    onChange={() => {
+                      setVarianteId(p.variante_id);
+                      setPrecio(p.precio ?? "");
+                    }}
+                  />
+                  <span>{p.nombre}</span>
+                  <strong>
+                    {p.precio === null ? "Sin precio" : monto(p.precio)}
+                  </strong>
+                </label>
+              ))
+            ) : (
+              <p>No encontré ese producto. Dilo de nuevo con otras palabras.</p>
+            )}
+          </fieldset>
+          <div className="asistente-datos">
+            <label>
+              Cantidad
+              <input
+                inputMode="decimal"
+                value={cantidad}
+                onChange={(e) => setCantidad(e.target.value)}
+              />
+            </label>
+            <label>
+              Precio USD
+              <input
+                inputMode="decimal"
+                value={precio}
+                onChange={(e) => setPrecio(e.target.value)}
+              />
+            </label>
+            {selectorMetodo}
+          </div>
+          {botonesConfirmar("Confirmar venta", Boolean(producto))}
+        </section>
+      )}
+
+      {r?.orden.accion === "gasto" && (
+        <section className="panel asistente-confirmar">
+          <h2>¿Registrar un gasto del negocio?</h2>
+          {soloAdmin}
+          <div className="asistente-datos">
+            <label>
+              Monto USD
+              <input
+                inputMode="decimal"
+                value={importe}
+                onChange={(e) => setImporte(e.target.value)}
+                placeholder="0,00"
+              />
+            </label>
+            {selectorMetodo}
+            <label className="asistente-nota">
+              En qué fue
+              <input
+                value={concepto}
+                maxLength={120}
+                onChange={(e) => setConcepto(e.target.value)}
+                placeholder="Ej.: pan, merienda"
+              />
+            </label>
+          </div>
+          {botonesConfirmar(
+            "Confirmar gasto",
+            Boolean(importe.trim() && concepto.trim()),
+          )}
+        </section>
+      )}
+
       {r?.orden.accion === "desconocido" && (
         <p className="aviso">
-          No entendí «{frase}». Puedes pedir un precio («precio del filtro de
-          aceite del Corolla»), la cuenta de un cliente («la cuenta de Armando
-          Rujano») o cargar algo a un cliente («carga 2 bombillos H4 a Armando
-          Rujano»).
+          No entendí «{frase}». Puedes pedir la hora, el clima, un precio
+          («precio del filtro de aceite del Corolla»), lo que hay en inventario
+          («qué bombillos tengo»), la cuenta de un cliente («la cuenta de
+          Armando Rujano»), cargar algo a un cliente («carga 2 bombillos H4 a
+          Armando Rujano»), un abono («abono de 20 dólares a Armando Rujano»),
+          una venta («vendí un filtro de aceite en efectivo») o un gasto («gasto
+          de 5 dólares en pan»).
         </p>
       )}
     </div>
