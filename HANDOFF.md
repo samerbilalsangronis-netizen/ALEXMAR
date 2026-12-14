@@ -28,6 +28,10 @@
 - Vista previa en un cuadro. En móviles con «compartir archivos» (Android/Chrome) aparece «Enviar por WhatsApp» y abre la lista de apps; donde no se puede (computadora), «Descargar imagen». Notas largas se reparten en varias imágenes de 32 líneas.
 - Pruebas: `tests/nota-imagen.test.ts` y `tests/notas.browser.mjs` (vista previa, ancho 1080, descarga). Pendiente probar el botón de compartir en un Android real.
 
+## Ventas: balance del día a la derecha · 2026-12-14
+
+Pedido: en el recuadro verde «Dinero que entró» (izquierda) mostrar a la derecha el total de ingresos y egresos del día. Se añadió `.ventas-balance` (Ingresos = `resumen.entro`, Egresos = proveedores + gastos, Queda = `resumen.queda`), sigue el periodo D/S/M/A y la tienda elegidos. En móvil va debajo, a todo el ancho. Solo pantalla, sin SQL.
+
 ## Vender lo que no está en el inventario y revisarlo después · 2026-12-12
 
 Pedido: si se vende algo que no está en el inventario (ej. «Milan»), la venta debe registrarse igual y el producto quedar en una sección para revisar: agregarlo como nuevo o unirlo con el producto que ya existe con otro nombre, para que la próxima vez el buscador lo encuentre. (Descartado: el alta directa desde «Vender» del primer intento de PR 14.)
