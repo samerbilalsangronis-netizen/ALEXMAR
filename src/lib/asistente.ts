@@ -1,9 +1,20 @@
+import { METODOS_PAGO } from "./pagos";
 /**
  * Asistente por voz "Alex": convierte una frase hablada en una orden simple.
  * Nada de aquí guarda datos: la orden solo propone, y la persona confirma en pantalla.
  */
 export type Orden = {
-  accion: "precio" | "cargar" | "cuenta" | "inventario" | "desconocido";
+  accion:
+    | "precio"
+    | "cargar"
+    | "cuenta"
+    | "inventario"
+    | "abono"
+    | "venta"
+    | "gasto"
+    | "hora"
+    | "clima"
+    | "desconocido";
   /** Producto tal como se dijo, sin palabras de relleno. */
   producto: string;
   cantidad: string;
@@ -11,6 +22,12 @@ export type Orden = {
   cliente: string;
   /** Detalle para la hoja del cliente, p. ej. "Lo llevó su hija". */
   nota: string;
+  /** Monto en USD para abonos y gastos ("" si no se dijo). */
+  monto: string;
+  /** Método de pago (de METODOS_PAGO) para abonos, ventas y gastos. */
+  metodo: string;
+  /** Concepto de un gasto, p. ej. "pan". */
+  concepto: string;
 };
 
 export const ORDEN_VACIA: Orden = {
@@ -19,17 +36,26 @@ export const ORDEN_VACIA: Orden = {
   cantidad: "1",
   cliente: "",
   nota: "",
+  monto: "",
+  metodo: "",
+  concepto: "",
 };
 
 /** Minúsculas, sin acentos ni signos, espacios simples. */
 export function normalizar(s: string) {
-  return s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[¿?¡!.,;:"]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    s
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      // Montos: "1.500" es mil quinientos; "35,50" o "35.50" lleva decimales.
+      .replace(/(\d)[.,](\d{3})(?!\d)/g, "$1$2")
+      .replace(/(\d)[.,](\d{1,2})(?!\d)/g, "$1\u0001$2")
+      .replace(/[¿?¡!.,;:"]/g, " ")
+      .replace(/\u0001/g, ".")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 // "Alex" y las formas en que el dictado suele escribirlo.
@@ -110,6 +136,141 @@ function notaFamiliar(n: string) {
   const m = FAMILIAR.exec(n);
   return m ? `Lo llevó su ${m[1]}` : "";
 }
+
+const HORA = /\b(?:que hora|la hora|hora es|que horas)\b/;
+const CLIMA =
+  /\b(?:clima|temperatura|va a llover|esta lloviendo|lluvia|como esta el tiempo|que tiempo hace|pronostico)\b/;
+const ABONO = /\b(?:abono|abonos|abona|abonale|abonar|abonarle|abonaron)\b/;
+const GASTO = /\b(?:gasto|gastos|gaste|gastamos|gastaron|egreso)\b/;
+const VENTA =
+  /^(?:vende|vendi|vendimos|vendio|vender|vendele|registra (?:una )?venta(?: de)?|anota (?:una )?venta(?: de)?|venta de|una venta de)\s+(.+)$/;
+
+const PALABRA_METODO: [RegExp, string][] = [
+  [/\b(?:pago movil|pagomovil)\b/, "Pago móvil"],
+  [/\b(?:transferencia|transferido)\b/, "Transferencia"],
+  [/\b(?:zelle|zel|sel)\b/, "Zelle"],
+  [/\bbinance\b/, "Binance"],
+  [/\b(?:tarjeta|punto de venta|punto|debito)\b/, "Tarjeta"],
+  [/\b(?:efectivo|cash|en dolares efectivo)\b/, "Efectivo"],
+];
+
+/** Saca el método de pago de la frase ("por pago móvil", "en efectivo"). */
+export function sacarMetodo(n: string): { metodo: string; resto: string } {
+  for (const [re, metodo] of PALABRA_METODO) {
+    const m = re.exec(n);
+    if (m) {
+      const resto = (n.slice(0, m.index) + " " + n.slice(m.index + m[0].length))
+        .replace(/\b(?:por|en|con|via)\s*$/, "")
+        .replace(/\b(?:por|en|con|via)\s+(?=\s|$)/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      return { metodo, resto };
+    }
+  }
+  return { metodo: "", resto: n };
+}
+
+/** Saca el primer monto ("20", "20,50", "15 dolares", "$20") de la frase. */
+export function sacarMonto(n: string): { monto: string; resto: string } {
+  const m =
+    /(?:\$\s*)?\b(\d{1,9}(?:[.,]\d{1,2})?)\b(?:\s*(?:dolares|dolar|usd|\$|verdes))?/.exec(
+      n,
+    );
+  if (!m) return { monto: "", resto: n };
+  return {
+    monto: m[1].replace(",", "."),
+    resto: (n.slice(0, m.index) + " " + n.slice(m.index + m[0].length))
+      .replace(/\s+/g, " ")
+      .trim(),
+  };
+}
+
+const RELLENO_ABONO = new Set([
+  "registra",
+  "registrale",
+  "anota",
+  "anotale",
+  "agrega",
+  "agregale",
+  "agregues",
+  "pon",
+  "ponle",
+  "carga",
+  "cargale",
+  "haz",
+  "hazle",
+  "un",
+  "una",
+  "el",
+  "la",
+  "los",
+  "abono",
+  "abonos",
+  "abona",
+  "abonale",
+  "abonar",
+  "abonarle",
+  "abonaron",
+  "de",
+  "del",
+  "a",
+  "al",
+  "cuenta",
+  "cliente",
+  "senor",
+  "senora",
+  "sr",
+  "sra",
+  "que",
+  "hizo",
+  "dio",
+  "trajo",
+  "dejo",
+  "dolares",
+  "dolar",
+  "usd",
+  "verdes",
+  "por",
+  "en",
+  "con",
+  "para",
+  "su",
+  "le",
+  "me",
+]);
+const RELLENO_GASTO = new Set([
+  "registra",
+  "registrale",
+  "anota",
+  "anotale",
+  "agrega",
+  "pon",
+  "un",
+  "una",
+  "el",
+  "la",
+  "gasto",
+  "gastos",
+  "gaste",
+  "gastamos",
+  "gastaron",
+  "egreso",
+  "de",
+  "del",
+  "en",
+  "para",
+  "por",
+  "dolares",
+  "dolar",
+  "usd",
+  "verdes",
+  "se",
+  "nos",
+  "me",
+  "fue",
+  "hoy",
+  "que",
+]);
 
 const PRECIO =
   /\b(?:precio|precios|cuanto (?:cuesta|cuestan|vale|valen|sale|salen|esta|estan)|cuesta|cuestan|vale|valen)\b\s*(?:de los |de las |de la |del |de )?/;
@@ -253,6 +414,39 @@ export function interpretarSinIA(frase: string): Orden {
   if (tras !== null) n = tras;
   n = n.replace(/^(por favor|quiero que|necesito que)\s+/, "");
   const nota = notaFamiliar(n);
+  if (HORA.test(n)) return { ...ORDEN_VACIA, accion: "hora" };
+  if (CLIMA.test(n)) return { ...ORDEN_VACIA, accion: "clima" };
+  if (ABONO.test(n)) {
+    const { monto, resto } = sacarMonto(n);
+    const { metodo, resto: sinMetodo } = sacarMetodo(resto);
+    const cliente = sinMetodo
+      .replace(FAMILIAR, " ")
+      .split(" ")
+      .filter((p) => p && !RELLENO_ABONO.has(p))
+      .join(" ")
+      .slice(0, 120);
+    return { ...ORDEN_VACIA, accion: "abono", cliente, monto, metodo, nota };
+  }
+  if (GASTO.test(n)) {
+    const { monto, resto } = sacarMonto(n);
+    const { metodo, resto: sinMetodo } = sacarMetodo(resto);
+    const concepto = sinMetodo
+      .split(" ")
+      .filter((p) => p && !RELLENO_GASTO.has(p))
+      .join(" ")
+      .slice(0, 120);
+    return { ...ORDEN_VACIA, accion: "gasto", monto, metodo, concepto };
+  }
+  const venta = VENTA.exec(n);
+  if (venta) {
+    const { metodo, resto } = sacarMetodo(venta[1]);
+    const { cantidad, resto: prod } = cantidadInicial(
+      resto.replace(/^(?:de |del )/, "").trim(),
+    );
+    const producto = limpiarProducto(prod);
+    if (producto)
+      return { ...ORDEN_VACIA, accion: "venta", producto, cantidad, metodo };
+  }
   const carga =
     /^(?:carga|cargale|cargar|cargues|cargarle|agrega|agregale|agregar|agregues|agregarle|anota|anotale|anotar|anotes|ponle|pon|pongas|fia|fiale|suma|sumale)\b\s*(.*)$/.exec(
       n,
@@ -281,6 +475,7 @@ export function interpretarSinIA(frase: string): Orden {
     } else producto = cuerpo;
     const { cantidad, resto } = cantidadInicial(producto.trim());
     return {
+      ...ORDEN_VACIA,
       accion: "cargar",
       producto: limpiarProducto(resto),
       cantidad,
@@ -331,27 +526,50 @@ const texto = (v: unknown, max: number) =>
 export function limpiarOrden(x: unknown): Orden {
   if (!x || typeof x !== "object") return { ...ORDEN_VACIA };
   const o = x as Record<string, unknown>;
-  const accion =
-    o.accion === "precio" ||
-    o.accion === "cargar" ||
-    o.accion === "cuenta" ||
-    o.accion === "inventario"
-      ? o.accion
-      : "desconocido";
+  const accion = (ACCIONES as readonly unknown[]).includes(o.accion)
+    ? (o.accion as Orden["accion"])
+    : "desconocido";
   const c = String(o.cantidad ?? "1")
     .replace(",", ".")
     .trim();
   const cantidad =
     /^[0-9]{1,6}(\.[0-9]{1,4})?$/.test(c) && Number(c) > 0 ? c : "1";
+  const crudo = String(o.monto ?? "");
+  // Un monto negativo nunca es válido; "$20,5" o "20 USD" sí.
+  const m = crudo.includes("-")
+    ? ""
+    : crudo.replace(",", ".").replace(/[^0-9.]/g, "");
+  const monto = /^[0-9]{1,9}(\.[0-9]{1,2})?$/.test(m) && Number(m) > 0 ? m : "";
+  const metodo = METODOS_PAGO.find(
+    (x) => normalizar(x) === normalizar(String(o.metodo ?? "")),
+  );
+  const conCliente = ["cargar", "cuenta", "abono"].includes(accion);
   return {
     accion,
-    producto: texto(o.producto, 120),
+    producto: ["precio", "cargar", "inventario", "venta"].includes(accion)
+      ? texto(o.producto, 120)
+      : "",
     cantidad,
-    cliente:
-      accion === "cargar" || accion === "cuenta" ? texto(o.cliente, 120) : "",
-    nota: accion === "cargar" ? texto(o.nota, 120) : "",
+    cliente: conCliente ? texto(o.cliente, 120) : "",
+    nota: accion === "cargar" || accion === "abono" ? texto(o.nota, 120) : "",
+    monto: accion === "abono" || accion === "gasto" ? monto : "",
+    metodo: ["abono", "venta", "gasto"].includes(accion) ? (metodo ?? "") : "",
+    concepto: accion === "gasto" ? texto(o.concepto, 120) : "",
   };
 }
+
+export const ACCIONES = [
+  "precio",
+  "cargar",
+  "cuenta",
+  "inventario",
+  "abono",
+  "venta",
+  "gasto",
+  "hora",
+  "clima",
+  "desconocido",
+] as const;
 
 export const MODELO_ASISTENTE = "claude-haiku-5-5";
 
@@ -361,6 +579,11 @@ Recibes una frase dictada por voz (puede tener errores de dictado) y la conviert
 - "cargar": la persona quiere anotar/cargar/agregar un producto a la cuenta a crédito de un cliente.
 - "cuenta": la persona quiere ver la cuenta, el saldo o cuánto debe un cliente (solo cliente).
 - "inventario": la persona pregunta qué productos tiene, cuántos quedan o si hay existencia de algo (ej. "qué bombillos tengo", "cuántos filtros quedan", "hay tapas de gasolina"). producto = lo que busca, en singular (ej. "bombillo").
+- "abono": un cliente pagó o abonó dinero a su cuenta (cliente, monto, metodo).
+- "venta": se vendió un producto de contado en la tienda, sin cliente a crédito (producto, cantidad, metodo).
+- "gasto": salió dinero del negocio para un gasto como pan, merienda o transporte (monto, concepto, metodo).
+- "hora": pregunta la hora o la fecha.
+- "clima": pregunta el clima, la temperatura o si va a llover.
 - "desconocido": cualquier otra cosa.
 Reglas:
 - Si el dictado trae una palabra rara, déjala igual: el sistema busca aunque una palabra no coincida.
@@ -368,6 +591,9 @@ Reglas:
 - cliente: el TITULAR de la cuenta. Si dicen "la hija del cliente Armando Rujano", el cliente es "Armando Rujano" y la nota es "Lo llevó su hija".
 - nota: quién se lo llevó u otro detalle corto para la hoja del cliente; vacío si no hay.
 - cantidad: número; 1 si no se dice.
+- monto: número en dólares sin símbolo (ej. "20" o "12.50"); vacío si no se dice.
+- metodo: uno de ${METODOS_PAGO.join(", ")}; vacío si no se dice.
+- concepto: para "gasto", en qué se gastó (ej. "pan"); vacío en otros casos.
 Nunca inventes precios ni nombres.`;
 
 export const HERRAMIENTA_ORDEN = {
@@ -378,14 +604,26 @@ export const HERRAMIENTA_ORDEN = {
     properties: {
       accion: {
         type: "string",
-        enum: ["precio", "cargar", "cuenta", "inventario", "desconocido"],
+        enum: [...ACCIONES],
       },
       producto: { type: "string" },
       cantidad: { type: "string" },
       cliente: { type: "string" },
       nota: { type: "string" },
+      monto: { type: "string" },
+      metodo: { type: "string" },
+      concepto: { type: "string" },
     },
-    required: ["accion", "producto", "cantidad", "cliente", "nota"],
+    required: [
+      "accion",
+      "producto",
+      "cantidad",
+      "cliente",
+      "nota",
+      "monto",
+      "metodo",
+      "concepto",
+    ],
   },
 } as const;
 
@@ -440,6 +678,9 @@ export function peticionGemini(frase: string) {
           cantidad: { type: "STRING" },
           cliente: { type: "STRING" },
           nota: { type: "STRING" },
+          monto: { type: "STRING" },
+          metodo: { type: "STRING" },
+          concepto: { type: "STRING" },
         },
         required: [...HERRAMIENTA_ORDEN.input_schema.required],
       },

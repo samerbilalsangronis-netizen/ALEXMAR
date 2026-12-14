@@ -1,6 +1,9 @@
 import { mismoOrigen } from "@/lib/origen";
 import { NextRequest, NextResponse } from "next/server";
 import { conexion } from "@/lib/supabase";
+import { cookies } from "next/headers";
+import { COOKIE_TIENDA, tiendaDeCookie } from "@/lib/tiendas";
+import { LUGARES, textoClima, textoHora } from "@/lib/clima";
 import {
   busquedasRespaldo,
   interpretarSinIA,
@@ -93,6 +96,27 @@ async function interpretarConIA(frase: string): Promise<Intento> {
   }
 }
 
+/** Clima de la tienda donde se trabaja (MET Norway, sin clave). */
+async function clima(): Promise<string> {
+  const tienda = tiendaDeCookie((await cookies()).get(COOKIE_TIENDA)?.value);
+  const l = LUGARES[tienda ?? "tovar"];
+  try {
+    const r = await fetch(
+      `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${l.lat}&lon=${l.lon}&altitude=${l.altitud}`,
+      {
+        headers: { "User-Agent": "ALEXMAR-asistente/1.0" },
+        signal: AbortSignal.timeout(8000),
+        next: { revalidate: 900 },
+      },
+    );
+    if (!r.ok) throw new Error(String(r.status));
+    return textoClima(await r.json(), l.nombre);
+  } catch (e) {
+    console.error("[asistente] clima:", e instanceof Error ? e.message : e);
+    return `No pude consultar el clima de ${l.nombre} en este momento.`;
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     if (!mismoOrigen(req))
@@ -161,12 +185,10 @@ export async function POST(req: NextRequest) {
       aproximado: false,
     };
     const [prod, cli] = await Promise.all([
-      orden.accion === "precio" ||
-      orden.accion === "cargar" ||
-      orden.accion === "inventario"
+      ["precio", "cargar", "inventario", "venta"].includes(orden.accion)
         ? conRespaldo("buscar_productos", orden.producto, "variante_id")
         : ninguno,
-      orden.accion === "cargar" || orden.accion === "cuenta"
+      ["cargar", "cuenta", "abono"].includes(orden.accion)
         ? conRespaldo("buscar_clientes", orden.cliente, "id")
         : ninguno,
     ]);
@@ -178,26 +200,32 @@ export async function POST(req: NextRequest) {
         precio: a.precio,
         disponible: a.disponible,
       }));
-    const elegidos = cli.filas.slice(0, orden.accion === "cuenta" ? 3 : 6);
-    // Para "cuenta" se lee el saldo de los clientes encontrados (sin modificar nada).
-    const saldos =
-      orden.accion === "cuenta"
-        ? await Promise.all(
-            elegidos.map(async (c) => {
-              const { data, error } = await db.rpc("estado_cliente", {
-                p_id: c.id,
-              });
-              if (error) throw new Error(error.message);
-              return data?.final == null ? null : String(data.final);
-            }),
-          )
-        : [];
+    const conSaldo = orden.accion === "cuenta" || orden.accion === "abono";
+    const elegidos = cli.filas.slice(0, conSaldo ? 3 : 6);
+    // Para "cuenta" y "abono" se lee el saldo de los clientes encontrados (sin modificar nada).
+    const saldos = conSaldo
+      ? await Promise.all(
+          elegidos.map(async (c) => {
+            const { data, error } = await db.rpc("estado_cliente", {
+              p_id: c.id,
+            });
+            if (error) throw new Error(error.message);
+            return data?.final == null ? null : String(data.final);
+          }),
+        )
+      : [];
     const clientes = elegidos.map((c, i) => ({
       id: c.id,
       nombre: c.nombre,
       documento: c.documento,
-      ...(orden.accion === "cuenta" ? { saldo: saldos[i] } : {}),
+      ...(conSaldo ? { saldo: saldos[i] } : {}),
     }));
+    const respuesta =
+      orden.accion === "hora"
+        ? textoHora()
+        : orden.accion === "clima"
+          ? await clima()
+          : "";
     return NextResponse.json(
       {
         orden,
@@ -206,7 +234,8 @@ export async function POST(req: NextRequest) {
         clientes,
         aproximado: prod.aproximado || cli.aproximado,
         motivo: intento.motivo,
-        // Cargar a crédito usa la misma regla que la hoja del cliente.
+        respuesta,
+        // Cargar, abonar, vender y gastos: misma regla que el resto del sistema.
         puede_cargar: perfil?.rol === "administrador",
       },
       { headers: { "Cache-Control": "private, no-store" } },

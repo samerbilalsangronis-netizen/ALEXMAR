@@ -16,9 +16,12 @@ import {
   peticionClaude,
   peticionGemini,
   respuestaVoz,
+  sacarMetodo,
+  sacarMonto,
   textoTrasPalabra,
 } from "../src/lib/asistente";
-import { filasALineas } from "../src/lib/venta-rapida";
+import { filasALineas, totalRapido } from "../src/lib/venta-rapida";
+import { textoClima, textoHora } from "../src/lib/clima";
 
 test("asistente: la palabra «Alex» separa la orden", () => {
   assert.equal(
@@ -40,6 +43,9 @@ test("asistente: sin IA entiende precios y cargas sencillas", () => {
       cantidad: "1",
       cliente: "",
       nota: "",
+      monto: "",
+      metodo: "",
+      concepto: "",
     },
   );
   assert.equal(
@@ -56,6 +62,9 @@ test("asistente: sin IA entiende precios y cargas sencillas", () => {
       cantidad: "2",
       cliente: "armando rujano",
       nota: "Lo llevó su hija",
+      monto: "",
+      metodo: "",
+      concepto: "",
     },
   );
   const o = interpretarSinIA(
@@ -131,6 +140,9 @@ test("asistente: la respuesta de la IA se valida antes de usarla", () => {
           cantidad: "2,5",
           cliente: "Armando Rujano",
           nota: "Lo llevó su hija",
+          monto: "",
+          metodo: "",
+          concepto: "",
         },
       },
     ],
@@ -141,6 +153,9 @@ test("asistente: la respuesta de la IA se valida antes de usarla", () => {
     cantidad: "2.5",
     cliente: "Armando Rujano",
     nota: "Lo llevó su hija",
+    monto: "",
+    metodo: "",
+    concepto: "",
   });
   assert.equal(limpiarOrden({ accion: "borrar_todo" }).accion, "desconocido");
   assert.equal(
@@ -163,6 +178,11 @@ test("asistente: con Google Gemini pide JSON y valida la respuesta", () => {
     "cargar",
     "cuenta",
     "inventario",
+    "abono",
+    "venta",
+    "gasto",
+    "hora",
+    "clima",
     "desconocido",
   ]);
   assert.match(p.systemInstruction.parts[0].text, /en JSON/);
@@ -178,6 +198,9 @@ test("asistente: con Google Gemini pide JSON y valida la respuesta", () => {
                 cantidad: "1",
                 cliente: "Armando Rujano",
                 nota: "",
+                monto: "",
+                metodo: "",
+                concepto: "",
               }),
             },
           ],
@@ -191,6 +214,9 @@ test("asistente: con Google Gemini pide JSON y valida la respuesta", () => {
     cantidad: "1",
     cliente: "Armando Rujano",
     nota: "",
+    monto: "",
+    metodo: "",
+    concepto: "",
   });
   assert.equal(
     ordenDeGemini({
@@ -199,6 +225,149 @@ test("asistente: con Google Gemini pide JSON y valida la respuesta", () => {
     "desconocido",
   );
   assert.equal(ordenDeGemini({}).accion, "desconocido");
+});
+
+test("asistente: abonos, ventas de contado, gastos, hora y clima", () => {
+  const ver = (f: string) => {
+    const o = interpretarSinIA(f);
+    return [
+      o.accion,
+      o.cliente,
+      o.producto,
+      o.cantidad,
+      o.monto,
+      o.metodo,
+      o.concepto,
+    ];
+  };
+  assert.deepEqual(ver("Alex, qué hora es")[0], "hora");
+  assert.deepEqual(ver("Alex cuál es la temperatura de hoy")[0], "clima");
+  assert.deepEqual(ver("va a llover hoy")[0], "clima");
+  assert.deepEqual(
+    ver("Alex agrégale un abono de 20 dólares a Armando Rujano"),
+    ["abono", "armando rujano", "", "1", "20", "", ""],
+  );
+  assert.deepEqual(ver("Armando Rujano abonó 35,50 por pago móvil"), [
+    "abono",
+    "armando rujano",
+    "",
+    "1",
+    "35.50",
+    "Pago móvil",
+    "",
+  ]);
+  assert.deepEqual(
+    ver("abono de 1.500 a la cuenta de José Pérez en efectivo"),
+    ["abono", "jose perez", "", "1", "1500", "Efectivo", ""],
+  );
+  assert.deepEqual(ver("registra un gasto de 5 dólares en pan"), [
+    "gasto",
+    "",
+    "",
+    "1",
+    "5",
+    "",
+    "pan",
+  ]);
+  assert.deepEqual(ver("gasté 3 dólares de merienda por pago móvil"), [
+    "gasto",
+    "",
+    "",
+    "1",
+    "3",
+    "Pago móvil",
+    "merienda",
+  ]);
+  assert.deepEqual(ver("Alex vendí 2 bombillos H4 por zelle"), [
+    "venta",
+    "",
+    "bombillos h4",
+    "2",
+    "",
+    "Zelle",
+    "",
+  ]);
+  assert.deepEqual(ver("registra una venta de una tapa de gasolina Tritón"), [
+    "venta",
+    "",
+    "tapa gasolina triton",
+    "1",
+    "",
+    "",
+    "",
+  ]);
+  // "agrega …" sin la palabra abono sigue siendo una carga a crédito.
+  assert.equal(
+    interpretarSinIA(
+      "agrega a la hija del cliente Armando Rujano dos bombillos H4",
+    ).accion,
+    "cargar",
+  );
+  assert.deepEqual(sacarMonto("abono de 20 dolares a ana"), {
+    monto: "20",
+    resto: "abono de a ana",
+  });
+  assert.deepEqual(sacarMetodo("vendi un filtro por pago movil"), {
+    metodo: "Pago móvil",
+    resto: "vendi un filtro",
+  });
+  // La IA no puede inventar métodos ni montos raros.
+  const o = limpiarOrden({
+    accion: "abono",
+    cliente: "Ana",
+    monto: "$20,5",
+    metodo: "pago movil",
+    concepto: "x",
+  });
+  assert.deepEqual([o.monto, o.metodo, o.concepto], ["20.5", "Pago móvil", ""]);
+  assert.equal(
+    limpiarOrden({ accion: "gasto", monto: "-4", metodo: "Bitcoin" }).monto,
+    "",
+  );
+  assert.equal(limpiarOrden({ accion: "gasto", metodo: "Bitcoin" }).metodo, "");
+  assert.equal(limpiarOrden({ accion: "precio", monto: "20" }).monto, "");
+  // Hora de Venezuela y clima con datos de ejemplo.
+  assert.equal(
+    textoHora(new Date("2026-12-14T19:25:00Z")),
+    "Son las 3:25 de la tarde del lunes 14 de diciembre.",
+  );
+  assert.equal(
+    textoHora(new Date("2026-12-15T05:05:00Z")),
+    "Es la 1:05 de la mañana del martes 15 de diciembre.",
+  );
+  const serie = (t: number, codigo: string, lluvia = 0) => ({
+    time: "",
+    data: {
+      instant: { details: { air_temperature: t } },
+      next_1_hours: {
+        summary: { symbol_code: codigo },
+        details: { precipitation_amount: lluvia },
+      },
+    },
+  });
+  assert.equal(
+    textoClima(
+      {
+        properties: {
+          timeseries: [
+            serie(22.4, "partlycloudy_day"),
+            serie(18, "fair_night"),
+            serie(25, "cloudy"),
+          ],
+        },
+      },
+      "Tovar",
+    ),
+    "En Tovar hay 22 grados, parcialmente nublado. En las próximas horas entre 18 y 25 grados, sin lluvia prevista.",
+  );
+  assert.match(
+    textoClima(
+      { properties: { timeseries: [serie(15, "rain", 2)] } },
+      "Pueblo Llano",
+    ),
+    /con lluvia.*puede llover/,
+  );
+  assert.throws(() => textoClima({}, "Tovar"));
 });
 
 test("asistente: confirmar o cancelar con la voz y precio hablado", () => {
@@ -312,6 +481,77 @@ test("asistente: lo dictado encuentra cliente y producto, y la carga queda con s
       await Promise.all(busquedasRespaldo(faros.producto).map(buscar))
     ).flat();
     assert.equal(respaldo[0].nombre, "Faros laterales vivo LED");
+    // Abono dicho por voz: mismo envío que la pantalla (saldo esperado = saldo leído).
+    const ab = interpretarSinIA(
+      "Alex, abono de 5 dólares a Armando Rujano por pago móvil",
+    );
+    const antes = (await rpc(db, "estado_cliente", [cliente])).final;
+    const pAbono = {
+      id: randomUUID(),
+      cliente_id: cliente,
+      monto: ab.monto,
+      metodo: ab.metodo,
+      moneda: "USD",
+      saldo_esperado: String(antes),
+      confirmado: true,
+    };
+    await json(db, "abonar_cuenta_cliente", pAbono);
+    await json(db, "abonar_cuenta_cliente", pAbono); // confirmar dos veces no duplica
+    assert.equal(
+      String(Number((await rpc(db, "estado_cliente", [cliente])).final)),
+      "7.5",
+    );
+    // Venta de contado sin nombre de cliente, cobrada completa.
+    const vt = interpretarSinIA("vendí 2 tapas de gasolina Tritón en efectivo");
+    const pv = await buscar(vt.producto);
+    const lv = filasALineas([
+      {
+        clave: "1",
+        cantidad: vt.cantidad,
+        descripcion: pv[0].nombre,
+        precio: "12.5",
+        variante_id: producto,
+        tipo: "producto",
+      },
+    ]);
+    const idVenta = randomUUID();
+    const venta = {
+      id: idVenta,
+      version: 0,
+      cliente_id: null,
+      cliente_contado: {
+        nombre: "",
+        documento: "",
+        telefono: "",
+        direccion: "",
+      },
+      condicion: "contado",
+      moneda: "USD",
+      descuento: "0",
+      abono: totalRapido(lv),
+      metodo_pago: vt.metodo,
+      lineas: lv,
+      observaciones: "",
+      permite_gratis: false,
+    };
+    await json(db, "emitir_factura_rapida", venta);
+    await json(db, "emitir_factura_rapida", venta);
+    const fv = await rpc(db, "ficha_venta", [idVenta]);
+    assert.equal(String(Number(fv.total)), "25");
+    assert.equal(String(Number(fv.pagado)), "25");
+    // Gasto dicho por voz.
+    const gs = interpretarSinIA("registra un gasto de 3 dólares en pan");
+    const pg = {
+      id: randomUUID(),
+      monto: gs.monto,
+      concepto: gs.concepto,
+      metodo: gs.metodo || "Efectivo",
+    };
+    await json(db, "registrar_gasto", pg);
+    await json(db, "registrar_gasto", pg);
+    const control = await json(db, "control_ventas", {});
+    assert.equal(String(Number(control.resumen.gastos)), "3");
+    assert.equal(control.gastos[0].concepto, "pan");
     // "qué bombillos tengo en el inventario" encuentra el producto en singular.
     const inv = interpretarSinIA("que bombillos tengo en el inventario");
     assert.equal(
