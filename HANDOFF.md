@@ -1,5 +1,9 @@
 # HANDOFF · ALEXMAR
 
+## Solo Rendimiento en el menú · 2026-12-14
+
+El propietario pidió «de momento» dejar solo Rendimiento. Se quitó Reportes del menú y el acceso «03 / Reportes» del panel. La página /reportes y su API siguen en el código (para volver a mostrarla basta reponer la línea en `src/components/navegacion.tsx`). Sin SQL.
+
 ## Eliminar productos pendientes de precio · 2026-12-14
 
 Pedido: botón para eliminar productos desde «Pendientes de precio» (Inventario con precio=sin). Sin SQL nuevo: reutiliza `papelera_producto` de SQL 027 (activo=false, recuperable en Productos repetidos → Papelera; motivo «Eliminado desde Inventario»). Solo administrador: la página pasa la acción `eliminarDesdeLista` a `ResultadosInventario`, que muestra «Eliminar» con confirmación en línea en las tarjetas sin precio y quita la tarjeta al confirmar. Verificación: 81 pruebas, typecheck, build y `tests/catalogo.browser.mjs` (ahora acepta CHROMIUM; caso administrador con cancelar/eliminar a 1440/390).
