@@ -30,6 +30,7 @@ type Respuesta = {
   productos: Producto[];
   clientes: Cliente[];
   aproximado: boolean;
+  motivo?: string;
   puede_cargar: boolean;
 };
 
@@ -142,7 +143,14 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
             ? `¿Cargo ${resp.orden.cantidad} ${p.nombre} a ${c.nombre}? Revisa y confirma.`
             : "Revisa el cliente y el producto en pantalla.",
         );
-      else if (resp.orden.accion === "cuenta")
+      else if (resp.orden.accion === "inventario") {
+        const con = resp.productos.filter((x) => Number(x.disponible) > 0);
+        hablar(
+          resp.productos.length
+            ? `Encontré ${resp.productos.length} productos, ${con.length} con existencia.`
+            : "No encontré ese producto en el inventario.",
+        );
+      } else if (resp.orden.accion === "cuenta")
         hablar(
           c
             ? fraseSaldo(c.nombre, c.saldo ?? null)
@@ -405,6 +413,38 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         </p>
       )}
 
+      {r?.modo === "respaldo" && (
+        <p className="muted asistente-modo">
+          La inteligencia artificial no respondió esta vez, así que usé el modo
+          sencillo.{r.motivo ? ` (${r.motivo})` : ""}
+        </p>
+      )}
+
+      {r?.orden.accion === "inventario" && (
+        <section className="panel">
+          <h2>En inventario: {r.orden.producto}</h2>
+          {r.productos.length ? (
+            <ul className="asistente-lista">
+              {r.productos.map((p) => (
+                <li key={p.variante_id}>
+                  <span>{p.nombre}</span>
+                  <strong>
+                    {Number(p.disponible) > 0
+                      ? `Hay ${Number(p.disponible)}`
+                      : "Agotado"}
+                  </strong>
+                  <small className="muted">
+                    {p.precio === null ? "Sin precio" : monto(p.precio)}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>No encontré ese producto en el inventario.</p>
+          )}
+        </section>
+      )}
+
       {r?.aproximado && (
         <p className="muted asistente-modo">
           No encontré exactamente lo que dijiste («
@@ -575,9 +615,9 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
       {r?.orden.accion === "desconocido" && (
         <p className="aviso">
           No entendí «{frase}». Puedes pedir un precio («precio del filtro de
-          aceite del Corolla»), la cuenta de un cliente («la cuenta de Armando
-          Rujano») o cargar algo a un cliente («carga 2 bombillos H4 a Armando
-          Rujano»).
+          aceite del Corolla»), lo que hay en inventario («qué bombillos
+          tengo»), la cuenta de un cliente («la cuenta de Armando Rujano») o
+          cargar algo a un cliente («carga 2 bombillos H4 a Armando Rujano»).
         </p>
       )}
     </div>

@@ -3,7 +3,7 @@
  * Nada de aquí guarda datos: la orden solo propone, y la persona confirma en pantalla.
  */
 export type Orden = {
-  accion: "precio" | "cargar" | "cuenta" | "desconocido";
+  accion: "precio" | "cargar" | "cuenta" | "inventario" | "desconocido";
   /** Producto tal como se dijo, sin palabras de relleno. */
   producto: string;
   cantidad: string;
@@ -129,6 +129,69 @@ function buscarPrecio(n: string): string | null {
   return despues || antes || null;
 }
 
+const INVENTARIO =
+  /\b(?:tengo|tenemos|tienes|hay|queda|quedan|existencia|existencias|inventario|stock|disponible|disponibles)\b/;
+const RELLENO_INVENTARIO = new Set([
+  "que",
+  "cuales",
+  "cual",
+  "cuantos",
+  "cuantas",
+  "cuanto",
+  "cuanta",
+  "tengo",
+  "tenemos",
+  "tienes",
+  "hay",
+  "queda",
+  "quedan",
+  "en",
+  "el",
+  "la",
+  "los",
+  "las",
+  "de",
+  "del",
+  "inventario",
+  "existencia",
+  "existencias",
+  "stock",
+  "disponible",
+  "disponibles",
+  "me",
+  "dime",
+  "muestrame",
+  "ensename",
+  "revisa",
+  "busca",
+  "buscame",
+  "todos",
+  "todas",
+  "aun",
+  "todavia",
+  "a",
+  "ver",
+  "por",
+  "favor",
+  "quiero",
+  "saber",
+  "si",
+  "un",
+  "una",
+  "unos",
+  "unas",
+  "algun",
+  "alguna",
+]);
+
+/** "bombillos" → "bombillo", "faroles" → "farol" (solo palabras largas). */
+export function singular(p: string) {
+  if (p.length > 5 && /[^aeiou]es$/.test(p) && !/(?:ces|ses)$/.test(p))
+    return p.slice(0, -2);
+  if (p.length > 4 && /[aeiou]s$/.test(p)) return p.slice(0, -1);
+  return p;
+}
+
 const CUENTA =
   /\b(?:cuenta|saldo|debe|deuda|estado de cuenta|cuanto me debe|cuanto debe)\b/;
 // Palabras que acompañan a "la cuenta de …" y no son parte del nombre del cliente.
@@ -176,6 +239,7 @@ const RELLENO_CUENTA = new Set([
   "sra",
   "a",
   "al",
+  "en",
 ]);
 
 /**
@@ -241,6 +305,15 @@ export function interpretarSinIA(frase: string): Orden {
       .slice(0, 120);
     if (cliente) return { ...ORDEN_VACIA, accion: "cuenta", cliente };
   }
+  if (INVENTARIO.test(n)) {
+    const producto = n
+      .split(" ")
+      .filter((p) => p && !RELLENO_INVENTARIO.has(p))
+      .map(singular)
+      .join(" ")
+      .slice(0, 120);
+    if (producto) return { ...ORDEN_VACIA, accion: "inventario", producto };
+  }
   const busca = /\b(?:busca|buscame|buscar|consulta|consultame)\s+(.+)$/.exec(
     n,
   );
@@ -259,7 +332,10 @@ export function limpiarOrden(x: unknown): Orden {
   if (!x || typeof x !== "object") return { ...ORDEN_VACIA };
   const o = x as Record<string, unknown>;
   const accion =
-    o.accion === "precio" || o.accion === "cargar" || o.accion === "cuenta"
+    o.accion === "precio" ||
+    o.accion === "cargar" ||
+    o.accion === "cuenta" ||
+    o.accion === "inventario"
       ? o.accion
       : "desconocido";
   const c = String(o.cantidad ?? "1")
@@ -284,6 +360,7 @@ Recibes una frase dictada por voz (puede tener errores de dictado) y la conviert
 - "precio": la persona pregunta cuánto cuesta o pide buscar un producto.
 - "cargar": la persona quiere anotar/cargar/agregar un producto a la cuenta a crédito de un cliente.
 - "cuenta": la persona quiere ver la cuenta, el saldo o cuánto debe un cliente (solo cliente).
+- "inventario": la persona pregunta qué productos tiene, cuántos quedan o si hay existencia de algo (ej. "qué bombillos tengo", "cuántos filtros quedan", "hay tapas de gasolina"). producto = lo que busca, en singular (ej. "bombillo").
 - "desconocido": cualquier otra cosa.
 Reglas:
 - Si el dictado trae una palabra rara, déjala igual: el sistema busca aunque una palabra no coincida.
@@ -301,7 +378,7 @@ export const HERRAMIENTA_ORDEN = {
     properties: {
       accion: {
         type: "string",
-        enum: ["precio", "cargar", "cuenta", "desconocido"],
+        enum: ["precio", "cargar", "cuenta", "inventario", "desconocido"],
       },
       producto: { type: "string" },
       cantidad: { type: "string" },
@@ -433,12 +510,13 @@ export function frasePrecio(nombre: string, precio: string | null) {
  */
 export function busquedasRespaldo(q: string): string[] {
   const p = q.split(" ").filter(Boolean);
-  if (p.length < 2) return [];
+  const enSingular = p.map(singular).join(" ");
+  if (p.length < 2) return enSingular !== q ? [enSingular] : [];
   const sinUna = p.map((_, i) => p.filter((_, j) => j !== i).join(" "));
   const sueltas = [...p]
     .filter((x) => x.length >= 4)
     .sort((a, b) => b.length - a.length);
-  return [...new Set([...sinUna, ...sueltas])]
+  return [...new Set([enSingular, ...sinUna, ...sueltas])]
     .filter((x) => x && x !== q)
     .slice(0, 6);
 }

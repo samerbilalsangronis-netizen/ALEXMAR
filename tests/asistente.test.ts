@@ -99,12 +99,14 @@ test("asistente: cuenta de un cliente y precios dichos de otras formas", () => {
     interpretarSinIA("carga un filtro a la cuenta de Armando Rujano").accion,
     "cargar",
   );
-  assert.deepEqual(busquedasRespaldo("faros gelaterios vivos").slice(0, 3), [
+  assert.deepEqual(busquedasRespaldo("faros gelaterios vivos").slice(0, 4), [
+    "faro gelaterio vivo",
     "gelaterios vivos",
     "faros vivos",
     "faros gelaterios",
   ]);
-  assert.deepEqual(busquedasRespaldo("faros"), []);
+  assert.deepEqual(busquedasRespaldo("faros"), ["faro"]);
+  assert.deepEqual(busquedasRespaldo("faro"), []);
   assert.equal(
     fraseSaldo("Armando", "40.5"),
     "Armando debe 40 dólares con 50.",
@@ -160,6 +162,7 @@ test("asistente: con Google Gemini pide JSON y valida la respuesta", () => {
     "precio",
     "cargar",
     "cuenta",
+    "inventario",
     "desconocido",
   ]);
   assert.match(p.systemInstruction.parts[0].text, /en JSON/);
@@ -239,8 +242,8 @@ test("asistente: lo dictado encuentra cliente y producto, y la carga queda con s
       `insert into auth.users values('${admin}','admin@example.com');
        insert into alexmar.perfiles values('${admin}','Admin','administrador',true);
        insert into alexmar.clientes(id,nombre) values('${cliente}','Armando Rujano'),(gen_random_uuid(),'Ana Ruiz');
-       insert into alexmar.productos(id,nombre) values('${producto}','Tapa de gasolina Mitsubishi Tritón'),(gen_random_uuid(),'Filtro de aceite Corolla'),('55555555-5555-4555-8555-555555555555','Faros laterales vivo LED');
-       insert into alexmar.variantes(id,producto_id,nombre,precio) values('${producto}','${producto}','Principal',12.5),('55555555-5555-4555-8555-555555555555','55555555-5555-4555-8555-555555555555','Principal',30);
+       insert into alexmar.productos(id,nombre) values('${producto}','Tapa de gasolina Mitsubishi Tritón'),(gen_random_uuid(),'Filtro de aceite Corolla'),('55555555-5555-4555-8555-555555555555','Faros laterales vivo LED'),('66666666-6666-4666-8666-666666666666','Bombillo H4 halógeno');
+       insert into alexmar.variantes(id,producto_id,nombre,precio) values('${producto}','${producto}','Principal',12.5),('55555555-5555-4555-8555-555555555555','55555555-5555-4555-8555-555555555555','Principal',30),('66666666-6666-4666-8666-666666666666','66666666-6666-4666-8666-666666666666','Principal',4);
        set app.usuario='${admin}';set role authenticated;`,
     );
     const o = interpretarSinIA(
@@ -309,6 +312,12 @@ test("asistente: lo dictado encuentra cliente y producto, y la carga queda con s
       await Promise.all(busquedasRespaldo(faros.producto).map(buscar))
     ).flat();
     assert.equal(respaldo[0].nombre, "Faros laterales vivo LED");
+    // "qué bombillos tengo en el inventario" encuentra el producto en singular.
+    const inv = interpretarSinIA("que bombillos tengo en el inventario");
+    assert.equal(
+      (await buscar(inv.producto))[0].nombre,
+      "Bombillo H4 halógeno",
+    );
   } finally {
     await db.close();
   }

@@ -13,10 +13,26 @@ import {
 } from "@/lib/asistente";
 
 /** Pide a Google Gemini que entienda la frase. Devuelve null si falla. */
+type Intento = { orden: Orden | null; motivo: string };
+
+/** Motivo corto y sin datos sensibles cuando la IA no responde bien. */
+async function motivoFallo(nombre: string, r: Response) {
+  let detalle = "";
+  try {
+    const d = await r.json();
+    detalle = String(d?.error?.message || d?.error?.status || "").slice(0, 160);
+  } catch {
+    /* sin cuerpo legible */
+  }
+  const motivo = `${nombre} respondió ${r.status}${detalle ? ": " + detalle : ""}`;
+  console.error("[asistente]", motivo);
+  return motivo;
+}
+
 async function interpretarConGemini(
   frase: string,
   clave: string,
-): Promise<Orden | null> {
+): Promise<Intento> {
   const modelo = (process.env.GEMINI_MODEL || MODELO_GEMINI).replace(
     /[^a-z0-9.\-]/gi,
     "",
@@ -35,10 +51,13 @@ async function interpretarConGemini(
         cache: "no-store",
       },
     );
-    if (!r.ok) return null;
-    return ordenDeGemini(await r.json());
-  } catch {
-    return null;
+    if (!r.ok) return { orden: null, motivo: await motivoFallo("Gemini", r) };
+    return { orden: ordenDeGemini(await r.json()), motivo: "" };
+  } catch (e) {
+    const motivo =
+      "Gemini no respondió: " + (e instanceof Error ? e.name : "error");
+    console.error("[asistente]", motivo);
+    return { orden: null, motivo };
   }
 }
 
@@ -47,11 +66,11 @@ const hayClaveIA = () =>
   Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY);
 
 /** Pide a la IA configurada que entienda la frase. Devuelve null si no hay clave o si falla. */
-async function interpretarConIA(frase: string): Promise<Orden | null> {
+async function interpretarConIA(frase: string): Promise<Intento> {
   if (process.env.GEMINI_API_KEY)
     return interpretarConGemini(frase, process.env.GEMINI_API_KEY);
   const clave = process.env.ANTHROPIC_API_KEY;
-  if (!clave) return null;
+  if (!clave) return { orden: null, motivo: "" };
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -64,10 +83,13 @@ async function interpretarConIA(frase: string): Promise<Orden | null> {
       signal: AbortSignal.timeout(12000),
       cache: "no-store",
     });
-    if (!r.ok) return null;
-    return ordenDeRespuesta(await r.json());
-  } catch {
-    return null;
+    if (!r.ok) return { orden: null, motivo: await motivoFallo("Claude", r) };
+    return { orden: ordenDeRespuesta(await r.json()), motivo: "" };
+  } catch (e) {
+    return {
+      orden: null,
+      motivo: "Claude no respondió: " + (e instanceof Error ? e.name : "error"),
+    };
   }
 }
 
@@ -99,8 +121,15 @@ export async function POST(req: NextRequest) {
         { error: "No tienes permiso para usar el asistente." },
         { status: 403 },
       );
-    const conIA = await interpretarConIA(frase);
-    const orden = conIA ?? interpretarSinIA(frase);
+    const intento = await interpretarConIA(frase);
+    const conIA = intento.orden;
+    // Si la IA no entendió pero las reglas sencillas sí, se usan las reglas.
+    const sencilla = interpretarSinIA(frase);
+    const orden =
+      conIA &&
+      (conIA.accion !== "desconocido" || sencilla.accion === "desconocido")
+        ? conIA
+        : sencilla;
     const modo = conIA ? "ia" : hayClaveIA() ? "respaldo" : "prueba";
     // Solo lectura: las mismas búsquedas que usa la pantalla de Ventas.
     const buscar = async (fn: string, q: string) => {
@@ -132,19 +161,23 @@ export async function POST(req: NextRequest) {
       aproximado: false,
     };
     const [prod, cli] = await Promise.all([
-      orden.accion === "precio" || orden.accion === "cargar"
+      orden.accion === "precio" ||
+      orden.accion === "cargar" ||
+      orden.accion === "inventario"
         ? conRespaldo("buscar_productos", orden.producto, "variante_id")
         : ninguno,
       orden.accion === "cargar" || orden.accion === "cuenta"
         ? conRespaldo("buscar_clientes", orden.cliente, "id")
         : ninguno,
     ]);
-    const productos = prod.filas.slice(0, 6).map((a) => ({
-      variante_id: a.variante_id,
-      nombre: a.nombre,
-      precio: a.precio,
-      disponible: a.disponible,
-    }));
+    const productos = prod.filas
+      .slice(0, orden.accion === "inventario" ? 30 : 6)
+      .map((a) => ({
+        variante_id: a.variante_id,
+        nombre: a.nombre,
+        precio: a.precio,
+        disponible: a.disponible,
+      }));
     const elegidos = cli.filas.slice(0, orden.accion === "cuenta" ? 3 : 6);
     // Para "cuenta" se lee el saldo de los clientes encontrados (sin modificar nada).
     const saldos =
@@ -172,6 +205,7 @@ export async function POST(req: NextRequest) {
         productos,
         clientes,
         aproximado: prod.aproximado || cli.aproximado,
+        motivo: intento.motivo,
         // Cargar a crédito usa la misma regla que la hoja del cliente.
         puede_cargar: perfil?.rol === "administrador",
       },
