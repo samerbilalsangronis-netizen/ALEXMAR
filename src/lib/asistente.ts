@@ -652,7 +652,12 @@ export function ordenDeRespuesta(r: unknown): Orden {
 }
 
 /** Modelo de Google Gemini por defecto (el más económico, con nivel gratuito). */
-export const MODELO_GEMINI = "gemini-2.5-flash-lite";
+export const MODELO_GEMINI = "gemini-3.5-flash-lite";
+/** Si Google retira un modelo (respuesta 404), se prueba el siguiente. */
+export const MODELOS_GEMINI_RESPALDO = [
+  "gemini-3.1-flash-lite",
+  "gemini-3.6-flash",
+];
 
 /** Cuerpo de la petición a la API de Google Gemini (generateContent con respuesta JSON). */
 export function peticionGemini(frase: string) {
@@ -668,7 +673,7 @@ export function peticionGemini(frase: string) {
     contents: [{ role: "user", parts: [{ text: frase.slice(0, 500) }] }],
     generationConfig: {
       temperature: 0,
-      maxOutputTokens: 300,
+      maxOutputTokens: 1024,
       responseMimeType: "application/json",
       responseSchema: {
         type: "OBJECT",
