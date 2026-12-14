@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Paginacion, Vacio } from "./comunes";
 import { monto, cantidad, type Pagina, type Producto } from "../lib/formatos";
 import { claveLista } from "../lib/lista-inventario";
+import { EliminarProducto } from "./eliminar-producto";
 
 type Datos = Pagina<Producto & { aproximado: boolean }>;
 
@@ -16,9 +17,12 @@ type Datos = Pagina<Producto & { aproximado: boolean }>;
 export function ResultadosInventario({
   inicial,
   clave: claveServidor,
+  eliminar,
 }: {
   inicial: Datos;
   clave: string;
+  /** Solo administrador: muestra «Eliminar» en los productos pendientes de precio. */
+  eliminar?: (id: string) => Promise<{ error?: string }>;
 }) {
   const busqueda = useSearchParams();
   const router = useRouter();
@@ -60,6 +64,10 @@ export function ResultadosInventario({
       : (propia?.datos ?? inicial);
   const buscando = !coincideServidor && propia?.clave !== clave && !error;
   const parametros = Object.fromEntries(new URLSearchParams(clave).entries());
+  const [eliminados, setEliminados] = useState<string[]>([]);
+  const filas = d.filas.filter((a) => !eliminados.includes(a.id));
+  // Solo en los productos pendientes de precio.
+  const eliminable = (a: Producto) => Boolean(eliminar) && a.precio === null;
   delete parametros.pagina;
   return (
     <>
@@ -74,70 +82,88 @@ export function ResultadosInventario({
         </h2>
         <span className="muted">Moneda de precios: USD</span>
       </div>
-      {d.filas.length === 0 ? (
+      {filas.length === 0 ? (
         <Vacio texto="No hay productos para esta búsqueda" />
       ) : (
         <div className="productos">
-          {d.filas.map((a) => (
-            <Link
-              className="producto"
-              key={a.id}
-              href={
-                "/inventario/" + a.id + "?volver=" + encodeURIComponent(clave)
-              }
-            >
-              <div className="producto-superior">
-                <span className="etiqueta">
-                  {a.categoria || "SIN CATEGORÍA"}
-                </span>
-                <span
-                  className={
-                    "estado " +
-                    (Number(a.disponible) <= 0
-                      ? "rojo"
+          {filas.map((a) => {
+            const tarjeta = (
+              <Link
+                className="producto"
+                key={a.id}
+                href={
+                  "/inventario/" + a.id + "?volver=" + encodeURIComponent(clave)
+                }
+              >
+                <div className="producto-superior">
+                  <span className="etiqueta">
+                    {a.categoria || "SIN CATEGORÍA"}
+                  </span>
+                  <span
+                    className={
+                      "estado " +
+                      (Number(a.disponible) <= 0
+                        ? "rojo"
+                        : Number(a.disponible) < Number(a.minimo)
+                          ? "ambar"
+                          : "verde")
+                    }
+                  >
+                    {Number(a.disponible) <= 0
+                      ? "Agotado"
                       : Number(a.disponible) < Number(a.minimo)
-                        ? "ambar"
-                        : "verde")
-                  }
-                >
-                  {Number(a.disponible) <= 0
-                    ? "Agotado"
-                    : Number(a.disponible) < Number(a.minimo)
-                      ? "Bajo mínimo"
-                      : "Disponible"}
-                </span>
+                        ? "Bajo mínimo"
+                        : "Disponible"}
+                  </span>
+                </div>
+                <h3>{a.nombre}</h3>
+                <p className="compatibilidad">
+                  {a.vehiculos?.join(" · ") ||
+                    a.compatibilidad ||
+                    "Vehículo por identificar"}
+                </p>
+                {a.referencia && (
+                  <small>
+                    Ref. {a.referencia} · {a.marca}
+                  </small>
+                )}
+                {a.aproximado && (
+                  <small className="ambar">Coincidencia aproximada</small>
+                )}
+                <div className="producto-precio">
+                  <strong className={a.precio === null ? "pendiente" : ""}>
+                    {monto(a.precio)}
+                  </strong>
+                  <span>
+                    <b>{cantidad(a.disponible)}</b> disponibles
+                  </span>
+                </div>
+                <div className="producto-pie">
+                  <span>
+                    Físicas {cantidad(a.fisico)} · Reservadas{" "}
+                    {cantidad(a.reservado)}
+                  </span>
+                  <span>{a.ubicacion || "Sin ubicación"}</span>
+                </div>
+              </Link>
+            );
+            return eliminable(a) ? (
+              <div className="producto-tarjeta" key={a.id}>
+                {tarjeta}
+                <EliminarProducto
+                  id={a.id}
+                  nombre={a.nombre}
+                  eliminar={eliminar!}
+                  alEliminar={() => {
+                    setEliminados((x) => [...x, a.id]);
+                    transicion(() => router.refresh());
+                  }}
+                />
               </div>
-              <h3>{a.nombre}</h3>
-              <p className="compatibilidad">
-                {a.vehiculos?.join(" · ") ||
-                  a.compatibilidad ||
-                  "Vehículo por identificar"}
-              </p>
-              {a.referencia && (
-                <small>
-                  Ref. {a.referencia} · {a.marca}
-                </small>
-              )}
-              {a.aproximado && (
-                <small className="ambar">Coincidencia aproximada</small>
-              )}
-              <div className="producto-precio">
-                <strong className={a.precio === null ? "pendiente" : ""}>
-                  {monto(a.precio)}
-                </strong>
-                <span>
-                  <b>{cantidad(a.disponible)}</b> disponibles
-                </span>
-              </div>
-              <div className="producto-pie">
-                <span>
-                  Físicas {cantidad(a.fisico)} · Reservadas{" "}
-                  {cantidad(a.reservado)}
-                </span>
-                <span>{a.ubicacion || "Sin ubicación"}</span>
-              </div>
-            </Link>
-          ))}
+            ) : (
+              tarjeta
+            );
+          })}
         </div>
       )}
       <Paginacion {...d} ruta="/inventario" parametros={parametros} />

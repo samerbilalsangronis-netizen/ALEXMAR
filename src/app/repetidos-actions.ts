@@ -76,3 +76,24 @@ export async function descartarGrupo(f: FormData) {
     "descartado",
   );
 }
+
+// Botón «Eliminar» de la lista de Inventario (p. ej. productos pendientes de precio).
+// Envía el producto a la papelera: se puede restaurar desde Productos repetidos → Papelera.
+export async function eliminarDesdeLista(
+  id: string,
+): Promise<{ error?: string }> {
+  try {
+    await llamar("papelera_producto", {
+      id,
+      enviar: true,
+      motivo: "Eliminado desde Inventario",
+    });
+    revalidatePath("/inventario");
+    revalidatePath(RUTA);
+    return {};
+  } catch (e) {
+    return {
+      error: e instanceof Error ? e.message : "No se pudo eliminar.",
+    };
+  }
+}

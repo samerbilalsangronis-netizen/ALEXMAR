@@ -1,0 +1,35 @@
+/* Botón «Eliminar» en las tarjetas de Inventario (pendientes de precio). */
+.producto-tarjeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.producto-tarjeta > .producto {
+  flex: 1;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.eliminar-producto {
+  border: 1px solid var(--borde);
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+  background: var(--superficie);
+  padding: 6px 10px;
+  display: grid;
+  gap: 6px;
+}
+.eliminar-producto button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+  justify-self: start;
+}
+.eliminar-producto.confirmar p {
+  margin: 0;
+  font-size: 13px;
+}
+.eliminar-producto.confirmar > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

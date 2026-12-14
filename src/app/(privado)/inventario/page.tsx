@@ -21,6 +21,7 @@ import { consultar, sesion } from "@/lib/supabase";
 import { Producto, Pagina, cantidad, pagina } from "@/lib/formatos";
 import { Cabecera, Avisos } from "@/components/comunes";
 import { guardarProducto, guardarConsulta } from "@/app/actions";
+import { eliminarDesdeLista } from "@/app/repetidos-actions";
 export default async function Inventario({
   searchParams,
 }: {
@@ -564,7 +565,13 @@ export default async function Inventario({
           </div>
         )}
       </section>
-      <ResultadosInventario inicial={d} clave={claveLista(p)} />
+      <ResultadosInventario
+        inicial={d}
+        clave={claveLista(p)}
+        eliminar={
+          perfil.rol === "administrador" ? eliminarDesdeLista : undefined
+        }
+      />
       {activos.length > 0 && (
         <details className="panel">
           <summary>Guardar esta consulta</summary>
