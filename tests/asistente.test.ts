@@ -15,6 +15,7 @@ import {
   ordenDeRespuesta,
   peticionClaude,
   peticionGemini,
+  esRepetir,
   respuestaVoz,
   sacarMetodo,
   sacarMonto,
@@ -46,6 +47,7 @@ test("asistente: sin IA entiende precios y cargas sencillas", () => {
       monto: "",
       metodo: "",
       concepto: "",
+      respuesta: "",
     },
   );
   assert.equal(
@@ -65,6 +67,7 @@ test("asistente: sin IA entiende precios y cargas sencillas", () => {
       monto: "",
       metodo: "",
       concepto: "",
+      respuesta: "",
     },
   );
   const o = interpretarSinIA(
@@ -143,6 +146,7 @@ test("asistente: la respuesta de la IA se valida antes de usarla", () => {
           monto: "",
           metodo: "",
           concepto: "",
+          respuesta: "",
         },
       },
     ],
@@ -156,6 +160,7 @@ test("asistente: la respuesta de la IA se valida antes de usarla", () => {
     monto: "",
     metodo: "",
     concepto: "",
+    respuesta: "",
   });
   assert.equal(limpiarOrden({ accion: "borrar_todo" }).accion, "desconocido");
   assert.equal(
@@ -183,6 +188,7 @@ test("asistente: con Google Gemini pide JSON y valida la respuesta", () => {
     "gasto",
     "hora",
     "clima",
+    "general",
     "desconocido",
   ]);
   assert.match(p.systemInstruction.parts[0].text, /en JSON/);
@@ -201,6 +207,7 @@ test("asistente: con Google Gemini pide JSON y valida la respuesta", () => {
                 monto: "",
                 metodo: "",
                 concepto: "",
+                respuesta: "",
               }),
             },
           ],
@@ -217,6 +224,7 @@ test("asistente: con Google Gemini pide JSON y valida la respuesta", () => {
     monto: "",
     metodo: "",
     concepto: "",
+    respuesta: "",
   });
   assert.equal(
     ordenDeGemini({
@@ -318,6 +326,7 @@ test("asistente: abonos, ventas de contado, gastos, hora y clima", () => {
     monto: "$20,5",
     metodo: "pago movil",
     concepto: "x",
+    respuesta: "",
   });
   assert.deepEqual([o.monto, o.metodo, o.concepto], ["20.5", "Pago móvil", ""]);
   assert.equal(
@@ -368,6 +377,55 @@ test("asistente: abonos, ventas de contado, gastos, hora y clima", () => {
     /con lluvia.*puede llover/,
   );
   assert.throws(() => textoClima({}, "Tovar"));
+});
+
+test("asistente: «me repites» vuelve a decir la última respuesta", () => {
+  for (const f of [
+    "me repites",
+    "Alex, repítelo",
+    "¿qué dijiste?",
+    "otra vez por favor",
+    "Alex me repites el precio",
+  ])
+    assert.equal(esRepetir(f), true, f);
+  for (const f of [
+    "precio del filtro",
+    "vende otra tapa",
+    "la cuenta de Armando",
+  ])
+    assert.equal(esRepetir(f), false, f);
+});
+
+test("asistente: preguntas generales solo con respuesta corta de la IA", () => {
+  const o = limpiarOrden({
+    accion: "general",
+    respuesta: "Amarillo, azul y rojo, con ocho estrellas blancas.",
+    cliente: "X",
+    monto: "20",
+  });
+  assert.deepEqual(
+    [o.accion, o.respuesta, o.cliente, o.monto],
+    ["general", "Amarillo, azul y rojo, con ocho estrellas blancas.", "", ""],
+  );
+  assert.equal(
+    limpiarOrden({ accion: "general", respuesta: "x".repeat(900) }).respuesta
+      .length,
+    400,
+  );
+  // Solo "general" lleva respuesta: la IA no puede colar texto en otras órdenes.
+  assert.equal(
+    limpiarOrden({ accion: "precio", respuesta: "cuesta 1 dólar" }).respuesta,
+    "",
+  );
+  // Sin IA no hay respuestas generales.
+  assert.equal(
+    interpretarSinIA("de qué color es la bandera de Venezuela").accion,
+    "desconocido",
+  );
+  assert.match(
+    peticionGemini("x").systemInstruction.parts[0].text,
+    /"general"/,
+  );
 });
 
 test("asistente: confirmar o cancelar con la voz y precio hablado", () => {

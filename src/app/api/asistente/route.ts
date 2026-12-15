@@ -8,6 +8,7 @@ import {
   busquedasRespaldo,
   interpretarSinIA,
   MODELO_GEMINI,
+  MODELOS_GEMINI_RESPALDO,
   ordenDeGemini,
   ordenDeRespuesta,
   peticionClaude,
@@ -36,32 +37,41 @@ async function interpretarConGemini(
   frase: string,
   clave: string,
 ): Promise<Intento> {
-  const modelo = (process.env.GEMINI_MODEL || MODELO_GEMINI).replace(
-    /[^a-z0-9.\-]/gi,
-    "",
-  );
-  try {
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-goog-api-key": clave,
+  const modelos = [
+    ...new Set([
+      process.env.GEMINI_MODEL || MODELO_GEMINI,
+      MODELO_GEMINI,
+      ...MODELOS_GEMINI_RESPALDO,
+    ]),
+  ].map((m) => m.replace(/[^a-z0-9.\-]/gi, ""));
+  let motivo = "";
+  for (const modelo of modelos) {
+    try {
+      const r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-goog-api-key": clave,
+          },
+          body: JSON.stringify(peticionGemini(frase)),
+          signal: AbortSignal.timeout(12000),
+          cache: "no-store",
         },
-        body: JSON.stringify(peticionGemini(frase)),
-        signal: AbortSignal.timeout(12000),
-        cache: "no-store",
-      },
-    );
-    if (!r.ok) return { orden: null, motivo: await motivoFallo("Gemini", r) };
-    return { orden: ordenDeGemini(await r.json()), motivo: "" };
-  } catch (e) {
-    const motivo =
-      "Gemini no respondió: " + (e instanceof Error ? e.name : "error");
-    console.error("[asistente]", motivo);
-    return { orden: null, motivo };
+      );
+      if (r.ok) return { orden: ordenDeGemini(await r.json()), motivo: "" };
+      motivo = await motivoFallo(`Gemini (${modelo})`, r);
+      // Solo un modelo retirado o inexistente justifica probar otro.
+      if (r.status !== 404) break;
+    } catch (e) {
+      motivo =
+        "Gemini no respondió: " + (e instanceof Error ? e.name : "error");
+      console.error("[asistente]", motivo);
+      break;
+    }
   }
+  return { orden: null, motivo };
 }
 
 /** Hay IA si existe una clave: primero Google Gemini, luego Claude. */
@@ -225,7 +235,9 @@ export async function POST(req: NextRequest) {
         ? textoHora()
         : orden.accion === "clima"
           ? await clima()
-          : "";
+          : orden.accion === "general"
+            ? orden.respuesta || "No tengo una respuesta para eso."
+            : "";
     return NextResponse.json(
       {
         orden,

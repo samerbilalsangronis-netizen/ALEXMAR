@@ -5,6 +5,7 @@ import { Mic, MicOff, Radio, Send } from "lucide-react";
 import {
   frasePrecio,
   fraseSaldo,
+  esRepetir,
   respuestaVoz,
   textoTrasPalabra,
   type Orden,
@@ -71,7 +72,10 @@ function crearReconocedor(): Reconocedor | null {
   return r;
 }
 
+// Lo último que dijo Alex, para "me repites".
+let ultimoDicho = "";
 function hablar(texto: string) {
+  ultimoDicho = texto;
   if (typeof window === "undefined" || !window.speechSynthesis) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(texto);
@@ -120,6 +124,11 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
   const preguntar = useCallback(async (texto: string) => {
     const t = texto.trim();
     if (t.length < 2) return;
+    if (esRepetir(t)) {
+      setFrase(t);
+      hablar(ultimoDicho || "Todavía no te he dicho nada. Pídeme algo.");
+      return;
+    }
     setFrase(t);
     setError("");
     setHecho(null);
@@ -181,7 +190,11 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         hablar(
           `¿Registro un gasto${resp.orden.monto ? " de " + resp.orden.monto + " dólares" : ""}${resp.orden.concepto ? " en " + resp.orden.concepto : ""}? Revisa y confirma.`,
         );
-      else if (resp.orden.accion === "hora" || resp.orden.accion === "clima")
+      else if (
+        resp.orden.accion === "hora" ||
+        resp.orden.accion === "clima" ||
+        resp.orden.accion === "general"
+      )
         hablar(resp.respuesta || "No tengo ese dato ahora.");
       else if (resp.orden.accion === "cuenta")
         hablar(
@@ -766,12 +779,25 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         </section>
       )}
 
-      {(r?.orden.accion === "hora" || r?.orden.accion === "clima") && (
+      {(r?.orden.accion === "hora" ||
+        r?.orden.accion === "clima" ||
+        r?.orden.accion === "general") && (
         <section className="panel">
-          <h2>{r.orden.accion === "hora" ? "La hora" : "El clima"}</h2>
+          <h2>
+            {r.orden.accion === "hora"
+              ? "La hora"
+              : r.orden.accion === "clima"
+                ? "El clima"
+                : "Alex responde"}
+          </h2>
           <p className="asistente-respuesta">{r.respuesta}</p>
           {r.orden.accion === "clima" && (
             <small className="muted">Datos: MET Norway (yr.no)</small>
+          )}
+          {r.orden.accion === "general" && (
+            <small className="muted">
+              Respuesta de la inteligencia artificial: puede equivocarse.
+            </small>
           )}
         </section>
       )}
