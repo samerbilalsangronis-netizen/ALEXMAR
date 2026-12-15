@@ -190,7 +190,11 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         hablar(
           `¿Registro un gasto${resp.orden.monto ? " de " + resp.orden.monto + " dólares" : ""}${resp.orden.concepto ? " en " + resp.orden.concepto : ""}? Revisa y confirma.`,
         );
-      else if (resp.orden.accion === "hora" || resp.orden.accion === "clima")
+      else if (
+        resp.orden.accion === "hora" ||
+        resp.orden.accion === "clima" ||
+        resp.orden.accion === "general"
+      )
         hablar(resp.respuesta || "No tengo ese dato ahora.");
       else if (resp.orden.accion === "cuenta")
         hablar(
@@ -775,12 +779,25 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         </section>
       )}
 
-      {(r?.orden.accion === "hora" || r?.orden.accion === "clima") && (
+      {(r?.orden.accion === "hora" ||
+        r?.orden.accion === "clima" ||
+        r?.orden.accion === "general") && (
         <section className="panel">
-          <h2>{r.orden.accion === "hora" ? "La hora" : "El clima"}</h2>
+          <h2>
+            {r.orden.accion === "hora"
+              ? "La hora"
+              : r.orden.accion === "clima"
+                ? "El clima"
+                : "Alex responde"}
+          </h2>
           <p className="asistente-respuesta">{r.respuesta}</p>
           {r.orden.accion === "clima" && (
             <small className="muted">Datos: MET Norway (yr.no)</small>
+          )}
+          {r.orden.accion === "general" && (
+            <small className="muted">
+              Respuesta de la inteligencia artificial: puede equivocarse.
+            </small>
           )}
         </section>
       )}

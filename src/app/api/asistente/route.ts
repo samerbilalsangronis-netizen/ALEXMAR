@@ -235,7 +235,9 @@ export async function POST(req: NextRequest) {
         ? textoHora()
         : orden.accion === "clima"
           ? await clima()
-          : "";
+          : orden.accion === "general"
+            ? orden.respuesta || "No tengo una respuesta para eso."
+            : "";
     return NextResponse.json(
       {
         orden,

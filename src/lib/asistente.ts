@@ -14,6 +14,7 @@ export type Orden = {
     | "gasto"
     | "hora"
     | "clima"
+    | "general"
     | "desconocido";
   /** Producto tal como se dijo, sin palabras de relleno. */
   producto: string;
@@ -28,6 +29,8 @@ export type Orden = {
   metodo: string;
   /** Concepto de un gasto, p. ej. "pan". */
   concepto: string;
+  /** Respuesta corta de la IA a una pregunta general (solo "general"). */
+  respuesta: string;
 };
 
 export const ORDEN_VACIA: Orden = {
@@ -39,6 +42,7 @@ export const ORDEN_VACIA: Orden = {
   monto: "",
   metodo: "",
   concepto: "",
+  respuesta: "",
 };
 
 /** Minúsculas, sin acentos ni signos, espacios simples. */
@@ -555,6 +559,7 @@ export function limpiarOrden(x: unknown): Orden {
     monto: accion === "abono" || accion === "gasto" ? monto : "",
     metodo: ["abono", "venta", "gasto"].includes(accion) ? (metodo ?? "") : "",
     concepto: accion === "gasto" ? texto(o.concepto, 120) : "",
+    respuesta: accion === "general" ? texto(o.respuesta, 400) : "",
   };
 }
 
@@ -568,6 +573,7 @@ export const ACCIONES = [
   "gasto",
   "hora",
   "clima",
+  "general",
   "desconocido",
 ] as const;
 
@@ -584,7 +590,8 @@ Recibes una frase dictada por voz (puede tener errores de dictado) y la conviert
 - "gasto": salió dinero del negocio para un gasto como pan, merienda o transporte (monto, concepto, metodo).
 - "hora": pregunta la hora o la fecha.
 - "clima": pregunta el clima, la temperatura o si va a llover.
-- "desconocido": cualquier otra cosa.
+- "general": cualquier otra pregunta que no sea del negocio (cultura general, cuentas, conversiones, ortografía). Responde en "respuesta" en español, en una o dos frases cortas para decir en voz alta. Si no estás seguro, dilo. Nunca inventes datos de la tienda, de clientes, precios ni existencias: eso solo lo da el sistema.
+- "desconocido": no se entiende la frase o pide algo del negocio que no está en esta lista.
 Reglas:
 - Si el dictado trae una palabra rara, déjala igual: el sistema busca aunque una palabra no coincida.
 - producto: solo el nombre del producto con marca o vehículo, sin artículos ni relleno (ej. "tapa gasolina triton"). Corrige errores obvios del dictado en nombres de vehículos y marcas.
@@ -594,6 +601,7 @@ Reglas:
 - monto: número en dólares sin símbolo (ej. "20" o "12.50"); vacío si no se dice.
 - metodo: uno de ${METODOS_PAGO.join(", ")}; vacío si no se dice.
 - concepto: para "gasto", en qué se gastó (ej. "pan"); vacío en otros casos.
+- respuesta: solo para "general"; vacío en otros casos.
 Nunca inventes precios ni nombres.`;
 
 export const HERRAMIENTA_ORDEN = {
@@ -613,6 +621,7 @@ export const HERRAMIENTA_ORDEN = {
       monto: { type: "string" },
       metodo: { type: "string" },
       concepto: { type: "string" },
+      respuesta: { type: "string" },
     },
     required: [
       "accion",
@@ -623,6 +632,7 @@ export const HERRAMIENTA_ORDEN = {
       "monto",
       "metodo",
       "concepto",
+      "respuesta",
     ],
   },
 } as const;
@@ -686,6 +696,7 @@ export function peticionGemini(frase: string) {
           monto: { type: "STRING" },
           metodo: { type: "STRING" },
           concepto: { type: "STRING" },
+          respuesta: { type: "STRING" },
         },
         required: [...HERRAMIENTA_ORDEN.input_schema.required],
       },
