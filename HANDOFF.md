@@ -45,6 +45,7 @@ Pedido: botón para eliminar productos desde «Pendientes de precio» (Inventari
 - Sin SQL. Pendiente parte 2: app Android con palabra de activación para escuchar con la app cerrada (Redmi Note 8 fijo).
 
 - 2026-12-16: «Modo práctica» en /asistente (casilla, se recuerda en el navegador con alexmar_alex_practica). Alex interpreta y busca datos reales, pero al confirmar no llama a ninguna API de guardado ni a registrarGasto.
+- 2026-12-16: con una tarjeta abierta, Alex acepta correcciones cortas («por Binance», «mejor 150», «que sean 3») con correccionOrden en vez de empezar otra orden; «confirma»/«cancela» funcionan también escritos o con el botón Hablar.
 
 ## Enviar una nota por WhatsApp como imagen · 2026-12-12
 
