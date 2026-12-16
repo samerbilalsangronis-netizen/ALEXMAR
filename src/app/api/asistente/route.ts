@@ -7,6 +7,12 @@ import { LUGARES, textoClima, textoHora } from "@/lib/clima";
 import {
   busquedasRespaldo,
   interpretarSinIA,
+  limpiarHistorial,
+  peticionClaudeNegocio,
+  peticionGeminiNegocio,
+  resumenSinIA,
+  textoDeRespuesta,
+  type Contexto,
   MODELO_GEMINI,
   MODELOS_GEMINI_RESPALDO,
   ordenDeGemini,
@@ -33,10 +39,11 @@ async function motivoFallo(nombre: string, r: Response) {
   return motivo;
 }
 
-async function interpretarConGemini(
-  frase: string,
+/** Llama a Gemini con el cuerpo dado; si un modelo está retirado o saturado, prueba otro. */
+async function pedirGemini(
+  cuerpo: unknown,
   clave: string,
-): Promise<Intento> {
+): Promise<{ json: unknown; motivo: string }> {
   const modelos = [
     ...new Set([
       process.env.GEMINI_MODEL || MODELO_GEMINI,
@@ -55,12 +62,12 @@ async function interpretarConGemini(
             "content-type": "application/json",
             "x-goog-api-key": clave,
           },
-          body: JSON.stringify(peticionGemini(frase)),
+          body: JSON.stringify(cuerpo),
           signal: AbortSignal.timeout(12000),
           cache: "no-store",
         },
       );
-      if (r.ok) return { orden: ordenDeGemini(await r.json()), motivo: "" };
+      if (r.ok) return { json: await r.json(), motivo: "" };
       motivo = await motivoFallo(`Gemini (${modelo})`, r);
       // Modelo retirado (404), saturado (503/500) o sin cupo (429): se prueba otro.
       if (![404, 429, 500, 503].includes(r.status)) break;
@@ -71,19 +78,19 @@ async function interpretarConGemini(
       break;
     }
   }
-  return { orden: null, motivo };
+  return { json: null, motivo };
 }
 
-/** Hay IA si existe una clave: primero Google Gemini, luego Claude. */
-const hayClaveIA = () =>
-  Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY);
+async function interpretarConGemini(
+  frase: string,
+  ctx: Contexto,
+  clave: string,
+): Promise<Intento> {
+  const { json, motivo } = await pedirGemini(peticionGemini(frase, ctx), clave);
+  return { orden: json ? ordenDeGemini(json) : null, motivo };
+}
 
-/** Pide a la IA configurada que entienda la frase. Devuelve null si no hay clave o si falla. */
-async function interpretarConIA(frase: string): Promise<Intento> {
-  if (process.env.GEMINI_API_KEY)
-    return interpretarConGemini(frase, process.env.GEMINI_API_KEY);
-  const clave = process.env.ANTHROPIC_API_KEY;
-  if (!clave) return { orden: null, motivo: "" };
+async function pedirClaude(cuerpo: unknown, clave: string) {
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -92,18 +99,91 @@ async function interpretarConIA(frase: string): Promise<Intento> {
         "x-api-key": clave,
         "anthropic-version": "2023-06-01",
       },
-      body: JSON.stringify(peticionClaude(frase)),
-      signal: AbortSignal.timeout(12000),
+      body: JSON.stringify(cuerpo),
+      signal: AbortSignal.timeout(15000),
       cache: "no-store",
     });
-    if (!r.ok) return { orden: null, motivo: await motivoFallo("Claude", r) };
-    return { orden: ordenDeRespuesta(await r.json()), motivo: "" };
+    if (!r.ok) return { json: null, motivo: await motivoFallo("Claude", r) };
+    return { json: (await r.json()) as unknown, motivo: "" };
   } catch (e) {
     return {
-      orden: null,
+      json: null,
       motivo: "Claude no respondió: " + (e instanceof Error ? e.name : "error"),
     };
   }
+}
+
+/** Responde una pregunta del negocio con sus datos. "" si no hay IA o falla. */
+async function responderNegocio(
+  frase: string,
+  ctx: Contexto,
+  datos: unknown,
+): Promise<{ texto: string; motivo: string }> {
+  const g = process.env.GEMINI_API_KEY,
+    c = process.env.ANTHROPIC_API_KEY;
+  const { json, motivo } = g
+    ? await pedirGemini(peticionGeminiNegocio(frase, ctx, datos), g)
+    : c
+      ? await pedirClaude(peticionClaudeNegocio(frase, ctx, datos), c)
+      : { json: null, motivo: "" };
+  return { texto: json ? textoDeRespuesta(json) : "", motivo };
+}
+
+/** Fecha de Caracas como AAAA-MM-DD, desplazada en días. */
+function diaCaracas(desplazar = 0) {
+  const d = new Date(Date.now() + desplazar * 86400000);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Caracas",
+  }).format(d);
+}
+
+/** Números del negocio, solo lectura: control de Ventas por periodo y el resumen de Alex. */
+async function datosNegocio(db: Awaited<ReturnType<typeof conexion>>) {
+  const hoy = diaCaracas(),
+    mes = hoy.slice(0, 8) + "01",
+    [a, m] = hoy.split("-").map(Number),
+    mesAnterior = `${m === 1 ? a - 1 : a}-${String(m === 1 ? 12 : m - 1).padStart(2, "0")}-01`,
+    finAnterior = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(a, m - 1, 0)));
+  const periodo = async (desde: string, hasta: string) => {
+    const { data, error } = await db.rpc("control_ventas", {
+      p: { desde, hasta, tienda: "" },
+    });
+    if (error) return null;
+    return { desde, hasta, resumen: data?.resumen, por_tienda: data?.por_tienda };
+  };
+  const [dHoy, semana, esteMes, anterior, resumen] = await Promise.all([
+    periodo(hoy, hoy),
+    periodo(diaCaracas(-6), hoy),
+    periodo(mes, hoy),
+    periodo(mesAnterior, finAnterior),
+    db.rpc("asistente_resumen").then(({ data, error }) => (error ? null : data)),
+  ]);
+  return {
+    hoy: dHoy,
+    ultimos_7_dias: semana,
+    este_mes: esteMes,
+    mes_anterior: anterior,
+    ...(resumen ? { resumen } : {}),
+  };
+}
+
+/** Hay IA si existe una clave: primero Google Gemini, luego Claude. */
+const hayClaveIA = () =>
+  Boolean(process.env.GEMINI_API_KEY || process.env.ANTHROPIC_API_KEY);
+
+/** Pide a la IA configurada que entienda la frase. Devuelve null si no hay clave o si falla. */
+async function interpretarConIA(
+  frase: string,
+  ctx: Contexto,
+): Promise<Intento> {
+  if (process.env.GEMINI_API_KEY)
+    return interpretarConGemini(frase, ctx, process.env.GEMINI_API_KEY);
+  const clave = process.env.ANTHROPIC_API_KEY;
+  if (!clave) return { orden: null, motivo: "" };
+  const { json, motivo } = await pedirClaude(peticionClaude(frase, ctx), clave);
+  return { orden: json ? ordenDeRespuesta(json) : null, motivo };
 }
 
 /** Clima de la tienda donde se trabaja (MET Norway, sin clave). */
@@ -135,11 +215,13 @@ export async function POST(req: NextRequest) {
         { status: 403 },
       );
     const texto = await req.text();
-    if (new TextEncoder().encode(texto).length > 4000)
+    if (new TextEncoder().encode(texto).length > 24000)
       throw new Error("La frase es demasiado larga.");
-    const frase = String(JSON.parse(texto)?.frase || "")
+    const cuerpo = JSON.parse(texto);
+    const frase = String(cuerpo?.frase || "")
       .trim()
       .slice(0, 500);
+    const historial = limpiarHistorial(cuerpo?.historial);
     if (frase.length < 2) throw new Error("No se escuchó ninguna orden.");
     const db = await conexion();
     const [
@@ -155,7 +237,15 @@ export async function POST(req: NextRequest) {
         { error: "No tienes permiso para usar el asistente." },
         { status: 403 },
       );
-    const intento = await interpretarConIA(frase);
+    // Lo que Alex recuerda (si el SQL 032 aún no está, sigue sin memoria).
+    const { data: recuerdos } = await db.rpc("asistente_memoria");
+    const ctx: Contexto = {
+      historial,
+      memoria: Array.isArray(recuerdos)
+        ? recuerdos.map((x: { texto?: unknown }) => String(x?.texto ?? ""))
+        : [],
+    };
+    const intento = await interpretarConIA(frase, ctx);
     const conIA = intento.orden;
     // Si la IA no entendió pero las reglas sencillas sí, se usan las reglas.
     const sencilla = interpretarSinIA(frase);
@@ -230,8 +320,20 @@ export async function POST(req: NextRequest) {
       documento: c.documento,
       ...(conSaldo ? { saldo: saldos[i] } : {}),
     }));
+    let motivo = intento.motivo;
+    let negocio = "";
+    if (orden.accion === "negocio") {
+      const datos = await datosNegocio(db);
+      const r = conIA
+        ? await responderNegocio(frase, ctx, datos)
+        : { texto: "", motivo: "" };
+      negocio = r.texto || resumenSinIA(datos);
+      motivo ||= r.motivo;
+    }
     const respuesta =
-      orden.accion === "hora"
+      orden.accion === "negocio"
+        ? negocio
+        : orden.accion === "hora"
         ? textoHora()
         : orden.accion === "clima"
           ? await clima()
@@ -245,7 +347,7 @@ export async function POST(req: NextRequest) {
         productos,
         clientes,
         aproximado: prod.aproximado || cli.aproximado,
-        motivo: intento.motivo,
+        motivo,
         respuesta,
         // Cargar, abonar, vender y gastos: misma regla que el resto del sistema.
         puede_cargar: perfil?.rol === "administrador",

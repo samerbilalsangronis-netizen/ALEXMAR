@@ -7,6 +7,11 @@ import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 import {
   correccionOrden,
+  limpiarHistorial,
+  peticionGeminiNegocio,
+  resumenSinIA,
+  textoARecordar,
+  textoDeRespuesta,
   busquedasRespaldo,
   frasePrecio,
   fraseSaldo,
@@ -190,6 +195,8 @@ test("asistente: con Google Gemini pide JSON y valida la respuesta", () => {
     "hora",
     "clima",
     "general",
+    "negocio",
+    "recordar",
     "desconocido",
   ]);
   assert.match(p.systemInstruction.parts[0].text, /en JSON/);
@@ -409,9 +416,9 @@ test("asistente: preguntas generales solo con respuesta corta de la IA", () => {
     ["general", "Amarillo, azul y rojo, con ocho estrellas blancas.", "", ""],
   );
   assert.equal(
-    limpiarOrden({ accion: "general", respuesta: "x".repeat(900) }).respuesta
+    limpiarOrden({ accion: "general", respuesta: "x".repeat(3000) }).respuesta
       .length,
-    400,
+    1500,
   );
   // Solo "general" lleva respuesta: la IA no puede colar texto en otras órdenes.
   assert.equal(
@@ -444,7 +451,8 @@ test("asistente: confirmar o cancelar con la voz y precio hablado", () => {
 
 const admin = "11111111-1111-4111-8111-111111111111",
   cliente = "22222222-2222-4222-8222-222222222222",
-  producto = "44444444-4444-4444-8444-444444444444";
+  producto = "44444444-4444-4444-8444-444444444444",
+  lector = "77777777-7777-4777-8777-777777777777";
 async function rpc(db: PGlite, n: string, p: unknown[] = []) {
   return (
     await db.query<{ r: any }>(
@@ -617,6 +625,60 @@ test("asistente: lo dictado encuentra cliente y producto, y la carga queda con s
       (await buscar(inv.producto))[0].nombre,
       "Bombillo H4 halógeno",
     );
+    // Memoria de Alex: recordar (sin duplicar), listar y olvidar.
+    const rec = {
+      id: randomUUID(),
+      texto: textoARecordar("Alex, recuerda que a Armando le doy 30 días"),
+    };
+    await json(db, "asistente_recordar", rec);
+    await json(db, "asistente_recordar", rec);
+    const mem = await rpc(db, "asistente_memoria");
+    assert.deepEqual(
+      mem.map((x: { texto: string }) => x.texto),
+      ["A Armando le doy 30 días"],
+    );
+    await rpc(db, "asistente_olvidar", [rec.id]);
+    assert.equal((await rpc(db, "asistente_memoria")).length, 0);
+    // Aprender cómo llama al producto: luego la búsqueda lo encuentra así.
+    assert.equal((await buscar("cocuyo cruce")).length, 0);
+    assert.equal(
+      await rpc(db, "asistente_aprender_nombre", [
+        "55555555-5555-4555-8555-555555555555",
+        "cocuyo cruce",
+      ]),
+      true,
+    );
+    assert.equal(
+      await rpc(db, "asistente_aprender_nombre", [
+        "55555555-5555-4555-8555-555555555555",
+        "Cocuyo cruce",
+      ]),
+      false,
+    );
+    assert.equal(
+      (await buscar("cocuyo cruce"))[0].nombre,
+      "Faros laterales vivo LED",
+    );
+    // Resumen del negocio (solo lectura).
+    const res = await rpc(db, "asistente_resumen");
+    assert.equal(res.mas_deben[0].cliente, "Armando Rujano");
+    assert.ok(Number(res.por_cobrar) > 0);
+    assert.ok(
+      res.mas_vendidos_30_dias.some(
+        (x: { producto: string }) => x.producto === "Bombillo H4 halógeno",
+      ) || res.mas_vendidos_30_dias.length > 0,
+    );
+    assert.ok(res.ventas_por_mes.length > 0);
+    // Un usuario de solo lectura no puede cambiar la memoria.
+    await db.exec(`reset role;
+      insert into auth.users values('${lector}','lector@example.com');
+      insert into alexmar.perfiles values('${lector}','Lector','lectura',true);
+      set app.usuario='${lector}';set role authenticated;`);
+    await assert.rejects(
+      json(db, "asistente_recordar", { id: randomUUID(), texto: "algo" }),
+      /permiso/,
+    );
+    await assert.rejects(rpc(db, "asistente_resumen"), /permiso/);
   } finally {
     await db.close();
   }
@@ -652,4 +714,69 @@ test("asistente: «registra una bono» (dictado de «un abono») es un abono", (
   const o = interpretarSinIA("Alex registra una bono Armando rojano");
   assert.equal(o.accion, "abono");
   assert.equal(o.cliente, "armando rojano");
+});
+
+test("asistente: recordar, preguntas del negocio y conversación", () => {
+  assert.equal(
+    textoARecordar("Alex, recuerda que los faros del Tritón los traigo de Valencia"),
+    "Los faros del Tritón los traigo de Valencia",
+  );
+  assert.equal(textoARecordar("precio del filtro"), "");
+  const r = interpretarSinIA("Alex, acuérdate de que el lunes viene el proveedor");
+  assert.deepEqual([r.accion, r.nota], ["recordar", "El lunes viene el proveedor"]);
+  assert.equal(interpretarSinIA("cuánto vendí esta semana").accion, "negocio");
+  assert.equal(interpretarSinIA("quién me debe más").accion, "negocio");
+  assert.equal(interpretarSinIA("cuáles son los más vendidos").accion, "negocio");
+  // La IA puede pedir recordar, pero solo con texto en "nota".
+  const o = limpiarOrden({ accion: "recordar", nota: "x".repeat(500), monto: "5" });
+  assert.deepEqual([o.accion, o.nota.length, o.monto], ["recordar", 300, ""]);
+  assert.equal(limpiarOrden({ accion: "negocio", respuesta: "inventado" }).respuesta, "");
+  // Historial: solo turnos válidos, los últimos 12.
+  const h = limpiarHistorial([
+    { rol: "persona", texto: "hola" },
+    { rol: "sistema", texto: "x" },
+    { rol: "alex", texto: 5 },
+    ...Array.from({ length: 20 }, (_, i) => ({
+      rol: i % 2 ? "alex" : "persona",
+      texto: "t" + i,
+    })),
+  ]);
+  assert.equal(h.length, 12);
+  assert.equal(h[11].texto, "t19");
+  // Con conversación y memoria, Gemini recibe turnos alternados y lo recordado.
+  const ctx = {
+    historial: [
+      { rol: "alex" as const, texto: "suelto" },
+      { rol: "persona" as const, texto: "¿conviene dar crédito a 30 días?" },
+      { rol: "alex" as const, texto: "Depende de tu flujo de caja." },
+    ],
+    memoria: ["A Armando se le da crédito a 30 días"],
+  };
+  const pg = peticionGemini("¿y a 60?", ctx);
+  assert.deepEqual(
+    pg.contents.map((c) => c.role),
+    ["user", "model", "user"],
+  );
+  assert.equal(pg.contents[2].parts[0].text, "¿y a 60?");
+  assert.match(pg.systemInstruction.parts[0].text, /Armando se le da crédito/);
+  const pn = peticionGeminiNegocio("cuánto vendí hoy", ctx, { hoy: { resumen: { entro: "10" } } });
+  assert.match(pn.systemInstruction.parts[0].text, /"entro":"10"/);
+  assert.equal(
+    textoDeRespuesta({
+      candidates: [{ content: { parts: [{ text: "Hoy **entraron** 10 dólares." }] } }],
+    }),
+    "Hoy entraron 10 dólares.",
+  );
+  assert.equal(
+    textoDeRespuesta({ content: [{ type: "text", text: "Hola" }] }),
+    "Hola",
+  );
+  assert.match(
+    resumenSinIA({
+      hoy: {
+        resumen: { entro: "1250.4", credito: "30", gastos: "5", proveedores: "0", por_cobrar: "900" },
+      },
+    }),
+    /Hoy entraron 1\.250 dólares.*Te deben en total 900 dólares/,
+  );
 });

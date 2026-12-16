@@ -46,6 +46,7 @@ Pedido: botón para eliminar productos desde «Pendientes de precio» (Inventari
 
 - 2026-12-16: «Modo práctica» en /asistente (casilla, se recuerda en el navegador con alexmar_alex_practica). Alex interpreta y busca datos reales, pero al confirmar no llama a ninguna API de guardado ni a registrarGasto.
 - 2026-12-16: con una tarjeta abierta, Alex acepta correcciones cortas («por Binance», «mejor 150», «que sean 3») con correccionOrden en vez de empezar otra orden; «confirma»/«cancela» funcionan también escritos o con el botón Hablar.
+- 2026-12-16 (SQL 032): Alex conversa (la pantalla manda los últimos 12 turnos; respuestas largas si se pide explicar o debatir), recuerda («Alex, recuerda que…» → asistente_recordar, con tarjeta; lista «Lo que Alex recuerda» con Borrar), responde con los números del negocio (acción «negocio»: control_ventas de hoy, 7 días, este mes y mes anterior + asistente_resumen, segunda llamada a la IA solo con esos datos) y aprende otro nombre del producto si se corrige en la tarjeta (asistente_aprender_nombre → alias). Si Gemini da 503/500/429 prueba el siguiente modelo. Sin SQL 032 todo sigue funcionando, sin memoria ni resumen.
 
 ## Enviar una nota por WhatsApp como imagen · 2026-12-12
 

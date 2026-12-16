@@ -9,7 +9,7 @@ export default async function Asistente() {
     <>
       <Cabecera
         titulo="Asistente Alex"
-        subtitulo="Pide precios, inventario, la cuenta de un cliente, la hora o el clima. También carga, abona, vende y anota gastos; nada se guarda sin confirmar."
+        subtitulo="Pide precios, inventario, la cuenta de un cliente o cómo van tus números; conversa y recuerda lo que le pidas. También carga, abona, vende y anota gastos; nada se guarda sin confirmar."
       />
       <AsistenteVoz nombre={perfil.nombre.split(" ")[0]} />
     </>
