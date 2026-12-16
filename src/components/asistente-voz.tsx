@@ -17,7 +17,15 @@ import { METODOS_PAGO } from "@/lib/pagos";
 import { registrarGasto } from "@/app/gastos-actions";
 
 /** Órdenes que guardan algo y por eso piden confirmar. */
-const GUARDAN: Orden["accion"][] = ["cargar", "abono", "venta", "gasto"];
+const GUARDAN: Orden["accion"][] = [
+  "cargar",
+  "abono",
+  "venta",
+  "gasto",
+  "recordar",
+];
+type Turno = { rol: "persona" | "alex"; texto: string };
+type Recuerdo = { id: string; texto: string };
 
 type Producto = {
   variante_id: string;
@@ -107,7 +115,39 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
     [importe, setImporte] = useState(""),
     [metodo, setMetodo] = useState("Efectivo"),
     [concepto, setConcepto] = useState(""),
-    [practica, setPractica] = useState(false);
+    [practica, setPractica] = useState(false),
+    [conversacion, setConversacion] = useState<Turno[]>([]),
+    [recuerdos, setRecuerdos] = useState<Recuerdo[] | null>(null),
+    [avisoMemoria, setAvisoMemoria] = useState("");
+  const historial = useRef<Turno[]>([]);
+  function agregarTurnos(...t: Turno[]) {
+    historial.current = [...historial.current, ...t].slice(-12);
+    setConversacion(historial.current);
+  }
+  function nuevaConversacion() {
+    historial.current = [];
+    setConversacion([]);
+  }
+  async function cargarRecuerdos() {
+    try {
+      const res = await fetch("/api/asistente/memoria", { cache: "no-store" }),
+        d = await res.json();
+      setRecuerdos(d.recuerdos ?? []);
+      setAvisoMemoria(res.ok ? "" : d.error || "");
+    } catch {
+      setAvisoMemoria("No se pudo leer la memoria de Alex.");
+    }
+  }
+  async function olvidar(id: string) {
+    const res = await fetch("/api/asistente/memoria", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accion: "olvidar", id }),
+      }),
+      d = await res.json();
+    if (!res.ok) setAvisoMemoria(d.error || "No se pudo borrar.");
+    await cargarRecuerdos();
+  }
   useEffect(() => {
     setPractica(localStorage.getItem("alexmar_alex_practica") === "1");
   }, []);
@@ -176,7 +216,7 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
       const res = await fetch("/api/asistente", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ frase: t }),
+          body: JSON.stringify({ frase: t, historial: historial.current }),
         }),
         d = await res.json();
       if (!res.ok) throw new Error(d.error || "No se pudo entender.");
@@ -229,10 +269,13 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         hablar(
           `¿Registro un gasto${resp.orden.monto ? " de " + resp.orden.monto + " dólares" : ""}${resp.orden.concepto ? " en " + resp.orden.concepto : ""}? Revisa y confirma.`,
         );
+      else if (resp.orden.accion === "recordar")
+        hablar(`¿Recuerdo esto: ${resp.orden.nota}? Confirma.`);
       else if (
         resp.orden.accion === "hora" ||
         resp.orden.accion === "clima" ||
-        resp.orden.accion === "general"
+        resp.orden.accion === "general" ||
+        resp.orden.accion === "negocio"
       )
         hablar(resp.respuesta || "No tengo ese dato ahora.");
       else if (resp.orden.accion === "cuenta")
@@ -245,6 +288,10 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         hablar(
           "No entendí. Puedes pedir precios, inventario, la cuenta de un cliente, cargar, abonar, vender o registrar un gasto.",
         );
+      agregarTurnos(
+        { rol: "persona", texto: t },
+        { rol: "alex", texto: ultimoDicho },
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo entender.");
     } finally {
@@ -385,6 +432,21 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         },
       ]);
     };
+    // Si corregiste el producto en la tarjeta, Alex aprende cómo lo llamas.
+    const aprender = () => {
+      const dicho = r.orden.producto.trim();
+      if (practica || !producto || !dicho) return;
+      if (r.productos[0]?.variante_id === producto.variante_id) return;
+      void fetch("/api/asistente/memoria", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accion: "aprender",
+          variante_id: producto.variante_id,
+          nombre: dicho.slice(0, 80),
+        }),
+      }).catch(() => {});
+    };
     const usd = importe.trim().replace(",", ".");
     switch (r.orden.accion) {
       case "cargar": {
@@ -405,6 +467,7 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
           observaciones: "",
           permite_gratis: false,
         });
+        aprender();
         return {
           texto: `Listo: ${cantidad} × ${producto!.nombre} cargado a ${cliente.nombre}.`,
           enlace: "/clientes/" + cliente.id,
@@ -431,6 +494,7 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
           observaciones: "",
           permite_gratis: false,
         });
+        aprender();
         return {
           texto: `Listo: venta de ${cantidad} × ${producto!.nombre} por ${monto(totalRapido(lineas))} (${metodo}).`,
           enlace: "/facturacion",
@@ -472,6 +536,17 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
           texto: `Listo: gasto de ${monto(usd)} en ${concepto.trim()} (${metodo}).`,
           enlace: "/facturacion",
         };
+      }
+      case "recordar": {
+        const t = nota.trim();
+        if (t.length < 3) throw new Error("Escribe qué debe recordar Alex.");
+        await enviar("/api/asistente/memoria", {
+          accion: "recordar",
+          id,
+          texto: t.slice(0, 300),
+        });
+        if (!practica) void cargarRecuerdos();
+        return { texto: `Listo: lo recordaré. «${t}»` };
       }
       default:
         throw new Error("No hay nada que guardar.");
@@ -851,26 +926,108 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
 
       {(r?.orden.accion === "hora" ||
         r?.orden.accion === "clima" ||
-        r?.orden.accion === "general") && (
+        r?.orden.accion === "general" ||
+        r?.orden.accion === "negocio") && (
         <section className="panel">
           <h2>
             {r.orden.accion === "hora"
               ? "La hora"
               : r.orden.accion === "clima"
                 ? "El clima"
-                : "Alex responde"}
+                : r.orden.accion === "negocio"
+                  ? "Tus números"
+                  : "Alex responde"}
           </h2>
           <p className="asistente-respuesta">{r.respuesta}</p>
           {r.orden.accion === "clima" && (
             <small className="muted">Datos: MET Norway (yr.no)</small>
           )}
-          {r.orden.accion === "general" && (
+          {(r.orden.accion === "general" || r.orden.accion === "negocio") && (
             <small className="muted">
               Respuesta de la inteligencia artificial: puede equivocarse.
+              {r.orden.accion === "negocio" &&
+                " Revisa las cifras en Ventas antes de decidir."}
             </small>
           )}
         </section>
       )}
+
+      {r?.orden.accion === "recordar" && (
+        <section className="panel asistente-confirmar">
+          <h2>¿Recordar esto?</h2>
+          {soloAdmin}
+          <label className="asistente-nota">
+            Alex recordará
+            <textarea
+              value={nota}
+              maxLength={300}
+              rows={3}
+              onChange={(e) => setNota(e.target.value)}
+            />
+          </label>
+          {botonesConfirmar("Recordar", nota.trim().length >= 3)}
+        </section>
+      )}
+
+      {conversacion.length > 0 && (
+        <section className="panel asistente-conversacion">
+          <div className="asistente-conversacion-titulo">
+            <h2>Conversación</h2>
+            <button
+              type="button"
+              className="boton secundario"
+              onClick={nuevaConversacion}
+            >
+              Nueva conversación
+            </button>
+          </div>
+          <ol>
+            {conversacion.map((t, i) => (
+              <li key={i} className={"turno-" + t.rol}>
+                <b>{t.rol === "persona" ? "Tú" : "Alex"}:</b> {t.texto}
+              </li>
+            ))}
+          </ol>
+          <small className="muted">
+            Alex usa esta conversación para entender preguntas como «¿y por
+            qué?». Se borra al cerrar la página.
+          </small>
+        </section>
+      )}
+
+      <details
+        className="panel asistente-memoria"
+        onToggle={(e) => {
+          if ((e.target as HTMLDetailsElement).open) void cargarRecuerdos();
+        }}
+      >
+        <summary>Lo que Alex recuerda</summary>
+        <p className="muted">
+          Dile «Alex, recuerda que…» para agregar algo. Lo usa en todas sus
+          respuestas.
+        </p>
+        {avisoMemoria && <p className="aviso">{avisoMemoria}</p>}
+        {recuerdos === null ? (
+          <p className="muted">Cargando…</p>
+        ) : recuerdos.length ? (
+          <ul>
+            {recuerdos.map((x) => (
+              <li key={x.id}>
+                <span>{x.texto}</span>
+                <button
+                  type="button"
+                  className="boton secundario"
+                  onClick={() => void olvidar(x.id)}
+                >
+                  Borrar
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          !avisoMemoria && <p className="muted">Todavía no recuerda nada.</p>
+        )}
+      </details>
 
       {r?.orden.accion === "abono" && (
         <section className="panel asistente-confirmar">

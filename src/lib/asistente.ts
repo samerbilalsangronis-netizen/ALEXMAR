@@ -15,13 +15,15 @@ export type Orden = {
     | "hora"
     | "clima"
     | "general"
+    | "negocio"
+    | "recordar"
     | "desconocido";
   /** Producto tal como se dijo, sin palabras de relleno. */
   producto: string;
   cantidad: string;
   /** Titular de la cuenta (nombre del cliente), para "cargar" y "cuenta". */
   cliente: string;
-  /** Detalle para la hoja del cliente, p. ej. "Lo llevó su hija". */
+  /** Detalle para la hoja del cliente, p. ej. "Lo llevó su hija". En "recordar", lo que hay que recordar. */
   nota: string;
   /** Monto en USD para abonos y gastos ("" si no se dijo). */
   monto: string;
@@ -29,7 +31,7 @@ export type Orden = {
   metodo: string;
   /** Concepto de un gasto, p. ej. "pan". */
   concepto: string;
-  /** Respuesta corta de la IA a una pregunta general (solo "general"). */
+  /** Respuesta de la IA a una pregunta general (solo "general"). */
   respuesta: string;
 };
 
@@ -141,10 +143,28 @@ function notaFamiliar(n: string) {
   return m ? `Lo llevó su ${m[1]}` : "";
 }
 
+const NEGOCIO =
+  /\b(?:cuanto (?:vendi|vendimos|vendio|se vendio|entro|ha entrado|gaste|gastamos|me deben|nos deben)|quien(?:es)? (?:me|nos) debe|(?:mas|menos) vendid|como (?:va|van|vamos) (?:el negocio|las ventas|la tienda)|resumen del? (?:dia|semana|mes|negocio))/;
+
+/** "Alex, recuerda que…" → el texto a recordar, con sus mayúsculas y acentos. */
+export function textoARecordar(frase: string): string {
+  const m =
+    /(?:^|[\s,])(?:recu[eé]rda|recu[eé]rdame|recordar|[aá]cu[eé]rdate|no olvides|anota en tu memoria|guarda en tu memoria)\s+(?:que\s+|de\s+que\s+|esto:?\s*)?(.{3,})$/i.exec(
+      frase
+        .normalize("NFC")
+        .replace(/\s+/g, " ")
+        .trim(),
+    );
+  if (!m) return "";
+  const t = m[1].replace(/^[\s:,]+|[\s.]+$/g, "").slice(0, 300);
+  return t.length >= 3 ? t[0].toUpperCase() + t.slice(1) : "";
+}
+
 const HORA = /\b(?:que hora|la hora|hora es|que horas)\b/;
 const CLIMA =
   /\b(?:clima|temperatura|va a llover|esta lloviendo|lluvia|como esta el tiempo|que tiempo hace|pronostico)\b/;
-const ABONO = /\b(?:abono|abonos|abona|abonale|abonar|abonarle|abonaron)\b/;
+const ABONO =
+  /\b(?:abono|abonos|abona|abonale|abonar|abonarle|abonaron|bono|bonos)\b/;
 const GASTO = /\b(?:gasto|gastos|gaste|gastamos|gastaron|egreso)\b/;
 const VENTA =
   /^(?:vende|vendi|vendimos|vendio|vender|vendele|registra (?:una )?venta(?: de)?|anota (?:una )?venta(?: de)?|venta de|una venta de)\s+(.+)$/;
@@ -215,6 +235,8 @@ const RELLENO_ABONO = new Set([
   "abonar",
   "abonarle",
   "abonaron",
+  "bono",
+  "bonos",
   "de",
   "del",
   "a",
@@ -417,6 +439,9 @@ export function interpretarSinIA(frase: string): Orden {
   const tras = textoTrasPalabra(n);
   if (tras !== null) n = tras;
   n = n.replace(/^(por favor|quiero que|necesito que)\s+/, "");
+  const recuerdo = textoARecordar(frase);
+  if (recuerdo) return { ...ORDEN_VACIA, accion: "recordar", nota: recuerdo };
+  if (NEGOCIO.test(n)) return { ...ORDEN_VACIA, accion: "negocio" };
   const nota = notaFamiliar(n);
   if (HORA.test(n)) return { ...ORDEN_VACIA, accion: "hora" };
   if (CLIMA.test(n)) return { ...ORDEN_VACIA, accion: "clima" };
@@ -555,11 +580,16 @@ export function limpiarOrden(x: unknown): Orden {
       : "",
     cantidad,
     cliente: conCliente ? texto(o.cliente, 120) : "",
-    nota: accion === "cargar" || accion === "abono" ? texto(o.nota, 120) : "",
+    nota:
+      accion === "cargar" || accion === "abono"
+        ? texto(o.nota, 120)
+        : accion === "recordar"
+          ? texto(o.nota, 300)
+          : "",
     monto: accion === "abono" || accion === "gasto" ? monto : "",
     metodo: ["abono", "venta", "gasto"].includes(accion) ? (metodo ?? "") : "",
     concepto: accion === "gasto" ? texto(o.concepto, 120) : "",
-    respuesta: accion === "general" ? texto(o.respuesta, 400) : "",
+    respuesta: accion === "general" ? texto(o.respuesta, 1500) : "",
   };
 }
 
@@ -574,6 +604,8 @@ export const ACCIONES = [
   "hora",
   "clima",
   "general",
+  "negocio",
+  "recordar",
   "desconocido",
 ] as const;
 
@@ -590,7 +622,9 @@ Recibes una frase dictada por voz (puede tener errores de dictado) y la conviert
 - "gasto": salió dinero del negocio para un gasto como pan, merienda o transporte (monto, concepto, metodo).
 - "hora": pregunta la hora o la fecha.
 - "clima": pregunta el clima, la temperatura o si va a llover.
-- "general": cualquier otra pregunta que no sea del negocio (cultura general, cuentas, conversiones, ortografía). Responde en "respuesta" en español, en una o dos frases cortas para decir en voz alta. Si no estás seguro, dilo. Nunca inventes datos de la tienda, de clientes, precios ni existencias: eso solo lo da el sistema.
+- "negocio": pregunta sobre los números del propio negocio o pide consejo con ellos: cuánto se vendió, cuánto entró o se gastó, ganancias, quién debe más, cuánto le deben, productos más vendidos, comparar Tovar y Pueblo Llano, cómo va el negocio. Deja "respuesta" vacía: el sistema busca los datos y responde.
+- "recordar": la persona pide que recuerdes algo ("recuerda que…", "acuérdate de que…"). En "nota" pon el dato a recordar, claro y completo, en una frase (ej. "A Armando Rujano se le da crédito a 30 días"). No es una venta ni un cargo.
+- "general": cualquier otra pregunta o conversación que no pida datos del negocio (cultura general, economía, finanzas, tipos de interés, consejos, cuentas, conversiones, ortografía). Responde en "respuesta" en español, como un asesor sensato y cercano. Por defecto, una o dos frases cortas para decir en voz alta. Si la persona pide explicar, debatir, dar tu opinión, comparar o más detalle, responde más completo (hasta unas 8 frases): da razones, pros y contras y tu recomendación. Usa la conversación anterior para entender preguntas cortas como "¿y por qué?" o "¿y si fuera a 60 días?". Si no estás seguro, dilo. En temas de préstamos, impuestos o leyes recuerda brevemente confirmarlo con un contador. Nunca inventes datos de la tienda, de clientes, precios ni existencias: eso solo lo da el sistema.
 - "desconocido": no se entiende la frase o pide algo del negocio que no está en esta lista.
 Reglas:
 - Si el dictado trae una palabra rara, déjala igual: el sistema busca aunque una palabra no coincida.
@@ -602,6 +636,8 @@ Reglas:
 - metodo: uno de ${METODOS_PAGO.join(", ")}; vacío si no se dice.
 - concepto: para "gasto", en qué se gastó (ej. "pan"); vacío en otros casos.
 - respuesta: solo para "general"; vacío en otros casos.
+- Si la frase corrige o sigue la conversación anterior, usa esa conversación para completar la orden.
+- Lo que la persona te pidió recordar (si aparece abajo) es cierto: úsalo.
 Nunca inventes precios ni nombres.`;
 
 export const HERRAMIENTA_ORDEN = {
@@ -637,15 +673,65 @@ export const HERRAMIENTA_ORDEN = {
   },
 } as const;
 
+/** Conversación reciente y lo que Alex debe recordar. */
+export type Contexto = {
+  historial: { rol: "persona" | "alex"; texto: string }[];
+  memoria: string[];
+};
+export const SIN_CONTEXTO: Contexto = { historial: [], memoria: [] };
+
+/** Valida el historial que manda la pantalla: solo texto, pocos turnos y cortos. */
+export function limpiarHistorial(x: unknown): Contexto["historial"] {
+  if (!Array.isArray(x)) return [];
+  return x
+    .filter(
+      (t) =>
+        t &&
+        typeof t === "object" &&
+        (t.rol === "persona" || t.rol === "alex") &&
+        typeof t.texto === "string" &&
+        t.texto.trim(),
+    )
+    .slice(-12)
+    .map((t) => ({
+      rol: t.rol as "persona" | "alex",
+      texto: texto(t.texto, 1500),
+    }));
+}
+
+function sistemaCon(base: string, ctx: Contexto) {
+  const m = ctx.memoria.slice(0, 100);
+  return m.length
+    ? `${base}\n\nLo que la persona te pidió recordar:\n${m.map((x) => "- " + x.slice(0, 300)).join("\n")}`
+    : base;
+}
+
+/** Turnos alternados persona/alex que acaban con la frase actual. */
+function turnos(frase: string, ctx: Contexto) {
+  const t: { rol: "persona" | "alex"; texto: string }[] = [];
+  for (const x of ctx.historial) {
+    if (!t.length && x.rol === "alex") continue;
+    if (t.length && t[t.length - 1].rol === x.rol)
+      t[t.length - 1].texto += "\n" + x.texto;
+    else t.push({ ...x });
+  }
+  if (t.length && t[t.length - 1].rol === "persona") t.pop();
+  t.push({ rol: "persona", texto: frase.slice(0, 500) });
+  return t;
+}
+
 /** Cuerpo de la petición a la API de Claude (Messages). */
-export function peticionClaude(frase: string) {
+export function peticionClaude(frase: string, ctx: Contexto = SIN_CONTEXTO) {
   return {
     model: MODELO_ASISTENTE,
-    max_tokens: 300,
-    system: INSTRUCCIONES,
+    max_tokens: 1200,
+    system: sistemaCon(INSTRUCCIONES, ctx),
     tools: [HERRAMIENTA_ORDEN],
     tool_choice: { type: "tool", name: "orden" },
-    messages: [{ role: "user", content: frase.slice(0, 500) }],
+    messages: turnos(frase, ctx).map((x) => ({
+      role: x.rol === "persona" ? "user" : "assistant",
+      content: x.texto,
+    })),
   };
 }
 
@@ -670,20 +756,26 @@ export const MODELOS_GEMINI_RESPALDO = [
 ];
 
 /** Cuerpo de la petición a la API de Google Gemini (generateContent con respuesta JSON). */
-export function peticionGemini(frase: string) {
+export function peticionGemini(frase: string, ctx: Contexto = SIN_CONTEXTO) {
   const p = HERRAMIENTA_ORDEN.input_schema.properties;
   return {
     systemInstruction: {
       parts: [
         {
-          text: INSTRUCCIONES.replace('con la herramienta "orden"', "en JSON"),
+          text: sistemaCon(
+            INSTRUCCIONES.replace('con la herramienta "orden"', "en JSON"),
+            ctx,
+          ),
         },
       ],
     },
-    contents: [{ role: "user", parts: [{ text: frase.slice(0, 500) }] }],
+    contents: turnos(frase, ctx).map((x) => ({
+      role: x.rol === "persona" ? "user" : "model",
+      parts: [{ text: x.texto }],
+    })),
     generationConfig: {
       temperature: 0,
-      maxOutputTokens: 1024,
+      maxOutputTokens: 2048,
       responseMimeType: "application/json",
       responseSchema: {
         type: "OBJECT",
@@ -836,4 +928,95 @@ export function correccionOrden(
     }
   }
   return c;
+}
+
+const INSTRUCCIONES_NEGOCIO = `Eres "Alex", el asistente de ALEXMAR, una tienda de repuestos y accesorios de carros en Venezuela con dos tiendas: Tovar y Pueblo Llano.
+Responde en español la pregunta de la persona usando SOLO los datos del negocio que vienen abajo en JSON (montos en dólares).
+- "entro" es dinero que entró (contado + abonos); "credito" es lo que salió fiado; "proveedores" y "gastos" son salidas; "queda" es entro menos salidas.
+- Si el dato que piden no está, dilo y explica qué sí sabes. Nunca inventes cifras.
+- Por defecto responde en una a tres frases para decir en voz alta, con cifras redondeadas a dólares enteros ("unos 1.250 dólares").
+- Si pide análisis, consejo o debatir, responde más completo (hasta unas 8 frases), con razones y una recomendación concreta.
+- Texto simple, sin tablas, sin listas con símbolos ni markdown.`;
+
+/** Petición para responder una pregunta del negocio con sus datos (texto libre). */
+export function peticionGeminiNegocio(
+  frase: string,
+  ctx: Contexto,
+  datos: unknown,
+) {
+  return {
+    systemInstruction: {
+      parts: [
+        {
+          text: sistemaCon(
+            INSTRUCCIONES_NEGOCIO +
+              "\n\nDatos del negocio:\n" +
+              JSON.stringify(datos).slice(0, 30000),
+            ctx,
+          ),
+        },
+      ],
+    },
+    contents: turnos(frase, ctx).map((x) => ({
+      role: x.rol === "persona" ? "user" : "model",
+      parts: [{ text: x.texto }],
+    })),
+    generationConfig: { temperature: 0.2, maxOutputTokens: 2048 },
+  };
+}
+
+/** Lo mismo para Claude. */
+export function peticionClaudeNegocio(
+  frase: string,
+  ctx: Contexto,
+  datos: unknown,
+) {
+  return {
+    model: MODELO_ASISTENTE,
+    max_tokens: 1200,
+    system: sistemaCon(
+      INSTRUCCIONES_NEGOCIO +
+        "\n\nDatos del negocio:\n" +
+        JSON.stringify(datos).slice(0, 30000),
+      ctx,
+    ),
+    messages: turnos(frase, ctx).map((x) => ({
+      role: x.rol === "persona" ? "user" : "assistant",
+      content: x.texto,
+    })),
+  };
+}
+
+/** Texto de la respuesta de Gemini o de Claude ("" si no hay). */
+export function textoDeRespuesta(r: unknown): string {
+  const g = (
+    r as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] }
+  )?.candidates?.[0]?.content?.parts;
+  const c = (r as { content?: { type?: string; text?: unknown }[] })?.content;
+  const partes = Array.isArray(g)
+    ? g
+    : Array.isArray(c)
+      ? c.filter((b) => b?.type === "text")
+      : [];
+  return partes
+    .map((x) => (typeof x?.text === "string" ? x.text : ""))
+    .join("")
+    .replace(/[*#`_]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 2000);
+}
+
+const usd = (v: unknown) => {
+  const n = Math.round(Number(v) || 0);
+  return n.toLocaleString("es-VE") + " dólares";
+};
+
+/** Respuesta sin IA a una pregunta del negocio: el resumen de hoy y lo que se debe. */
+export function resumenSinIA(datos: {
+  hoy?: { resumen?: Record<string, unknown> } | null;
+}): string {
+  const r = datos.hoy?.resumen;
+  if (!r) return "No pude leer los números del negocio en este momento.";
+  return `Hoy entraron ${usd(r.entro)}, se fió ${usd(r.credito)} y salieron ${usd(Number(r.gastos) + Number(r.proveedores))}. Te deben en total ${usd(r.por_cobrar)}.`;
 }
