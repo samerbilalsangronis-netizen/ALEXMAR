@@ -787,3 +787,53 @@ export function busquedasRespaldo(q: string): string[] {
     .filter((x) => x && x !== q)
     .slice(0, 6);
 }
+
+const RELLENO_CORRECCION = new Set([
+  "ok", "okey", "oye", "no", "si", "mejor", "pero", "y", "eh", "este", "perdon",
+  "disculpa", "mas", "bien", "entonces", "ahora", "por", "favor", "en", "con",
+  "via", "a", "al", "de", "del", "el", "la", "lo", "los", "las", "que", "sea",
+  "sean", "es", "son", "fue", "fueron", "pago", "pagado", "pagalo", "metodo",
+  "forma", "monto", "cantidad", "total", "cambia", "cambialo", "cambiale",
+  "cambiar", "cambiame", "pon", "ponlo", "ponle", "ponmelo", "cargalo", "carga",
+  "cargale", "hazlo", "hazla", "haz", "registralo", "registrala", "anotalo",
+  "pasalo", "pasa", "dejalo", "deja", "unidades", "unidad", "dolares", "dolar",
+  "usd", "verdes", "ese", "esa", "eso", "abono", "venta", "gasto", "solo",
+]);
+
+export type Correccion = { metodo?: string; monto?: string; cantidad?: string };
+
+/**
+ * Con una tarjeta abierta, "por Binance", "mejor 150" o "que sean 3" corrigen
+ * esa tarjeta en vez de empezar otra orden. Devuelve null si la frase trae
+ * algo más (un cliente o producto nuevo).
+ */
+export function correccionOrden(
+  frase: string,
+  accion: Orden["accion"],
+): Correccion | null {
+  if (!["abono", "venta", "gasto", "cargar"].includes(accion)) return null;
+  let n = normalizar(frase);
+  const tras = textoTrasPalabra(n);
+  if (tras !== null) n = tras;
+  if (!n || n.split(" ").length > 9) return null;
+  const { metodo, resto: sinMetodo } = sacarMetodo(n);
+  const { monto: numero, resto } = sacarMonto(sinMetodo);
+  if (!metodo && !numero) return null;
+  if (resto.split(" ").some((w) => w && !RELLENO_CORRECCION.has(w)))
+    return null;
+  const c: Correccion = {};
+  if (metodo) {
+    if (accion === "cargar") return null; // la carga es a crédito
+    c.metodo = metodo;
+  }
+  if (numero) {
+    if (accion === "abono" || accion === "gasto") {
+      if (!(Number(numero) > 0)) return null;
+      c.monto = numero;
+    } else {
+      if (!/^[1-9]\d{0,4}$/.test(numero)) return null;
+      c.cantidad = numero;
+    }
+  }
+  return c;
+}

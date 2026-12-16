@@ -5,6 +5,7 @@ import { Mic, MicOff, Radio, Send } from "lucide-react";
 import {
   frasePrecio,
   fraseSaldo,
+  correccionOrden,
   esRepetir,
   respuestaVoz,
   textoTrasPalabra,
@@ -136,6 +137,36 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
       setFrase(t);
       hablar(ultimoDicho || "Todavía no te he dicho nada. Pídeme algo.");
       return;
+    }
+    const abierta = pendiente.current;
+    if (abierta) {
+      const v = respuestaVoz(textoTrasPalabra(t) ?? t);
+      if (v) {
+        setFrase(t);
+        if (v === "confirmar") confirmarRef.current();
+        else cancelarRef.current();
+        return;
+      }
+      const c = correccionOrden(t, abierta.orden.accion);
+      if (c) {
+        setFrase(t);
+        setError("");
+        const cambios: string[] = [];
+        if (c.metodo) {
+          setMetodo(c.metodo);
+          cambios.push("por " + c.metodo);
+        }
+        if (c.monto) {
+          setImporte(c.monto);
+          cambios.push(c.monto + " dólares");
+        }
+        if (c.cantidad) {
+          setCantidad(c.cantidad);
+          cambios.push("cantidad " + c.cantidad);
+        }
+        hablar(`Cambiado: ${cambios.join(", ")}. Revisa y confirma.`);
+        return;
+      }
     }
     setFrase(t);
     setError("");

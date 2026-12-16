@@ -6,6 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 import {
+  correccionOrden,
   busquedasRespaldo,
   frasePrecio,
   fraseSaldo,
@@ -619,4 +620,30 @@ test("asistente: lo dictado encuentra cliente y producto, y la carga queda con s
   } finally {
     await db.close();
   }
+});
+
+test("asistente: corrige la tarjeta abierta (método, monto, cantidad)", () => {
+  assert.deepEqual(correccionOrden("ok pero cárgalo por Binance", "abono"), {
+    metodo: "Binance",
+  });
+  assert.deepEqual(correccionOrden("Alex, por Binance", "abono"), {
+    metodo: "Binance",
+  });
+  assert.deepEqual(correccionOrden("no, mejor 150 por pago móvil", "abono"), {
+    metodo: "Pago móvil",
+    monto: "150",
+  });
+  assert.deepEqual(correccionOrden("que sean 3", "venta"), { cantidad: "3" });
+  assert.deepEqual(correccionOrden("ponlo en zelle", "gasto"), {
+    metodo: "Zelle",
+  });
+  // Una orden nueva no es corrección.
+  assert.equal(
+    correccionOrden("abona 20 a Pedro Pérez por Binance", "abono"),
+    null,
+  );
+  assert.equal(correccionOrden("precio del bombillo H4", "venta"), null);
+  assert.equal(correccionOrden("por Binance", "cargar"), null);
+  assert.equal(correccionOrden("por Binance", "precio"), null);
+  assert.equal(correccionOrden("qué hora es", "abono"), null);
 });
