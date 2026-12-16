@@ -62,8 +62,8 @@ async function interpretarConGemini(
       );
       if (r.ok) return { orden: ordenDeGemini(await r.json()), motivo: "" };
       motivo = await motivoFallo(`Gemini (${modelo})`, r);
-      // Solo un modelo retirado o inexistente justifica probar otro.
-      if (r.status !== 404) break;
+      // Modelo retirado (404), saturado (503/500) o sin cupo (429): se prueba otro.
+      if (![404, 429, 500, 503].includes(r.status)) break;
     } catch (e) {
       motivo =
         "Gemini no respondió: " + (e instanceof Error ? e.name : "error");

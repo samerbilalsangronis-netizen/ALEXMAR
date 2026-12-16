@@ -647,3 +647,9 @@ test("asistente: corrige la tarjeta abierta (método, monto, cantidad)", () => {
   assert.equal(correccionOrden("por Binance", "precio"), null);
   assert.equal(correccionOrden("qué hora es", "abono"), null);
 });
+
+test("asistente: «registra una bono» (dictado de «un abono») es un abono", () => {
+  const o = interpretarSinIA("Alex registra una bono Armando rojano");
+  assert.equal(o.accion, "abono");
+  assert.equal(o.cliente, "armando rojano");
+});

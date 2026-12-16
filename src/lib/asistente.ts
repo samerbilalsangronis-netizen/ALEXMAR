@@ -144,7 +144,8 @@ function notaFamiliar(n: string) {
 const HORA = /\b(?:que hora|la hora|hora es|que horas)\b/;
 const CLIMA =
   /\b(?:clima|temperatura|va a llover|esta lloviendo|lluvia|como esta el tiempo|que tiempo hace|pronostico)\b/;
-const ABONO = /\b(?:abono|abonos|abona|abonale|abonar|abonarle|abonaron)\b/;
+const ABONO =
+  /\b(?:abono|abonos|abona|abonale|abonar|abonarle|abonaron|bono|bonos)\b/;
 const GASTO = /\b(?:gasto|gastos|gaste|gastamos|gastaron|egreso)\b/;
 const VENTA =
   /^(?:vende|vendi|vendimos|vendio|vender|vendele|registra (?:una )?venta(?: de)?|anota (?:una )?venta(?: de)?|venta de|una venta de)\s+(.+)$/;
@@ -215,6 +216,8 @@ const RELLENO_ABONO = new Set([
   "abonar",
   "abonarle",
   "abonaron",
+  "bono",
+  "bonos",
   "de",
   "del",
   "a",
