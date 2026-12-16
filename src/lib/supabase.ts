@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { CABECERA_PERFIL, leerPerfilVerificado } from "@/lib/perfil-verificado";
 import { tipoAcceso } from "@/lib/accesos";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -48,16 +49,18 @@ export async function conexion() {
  */
 export const sesion = cache(async function sesion() {
   const db = await conexion();
-  const {
-    data: { user },
-    error,
-  } = await db.auth.getUser();
-  if (error || !user) redirect("/");
-  const { data: perfil, error: fallo } = await db.rpc("mi_perfil");
-  if (fallo)
-    throw new Error(
-      "No se pudo verificar el acceso. Aplica la migración del proyecto nuevo.",
-    );
+  // El proxy ya verificó la sesión y el perfil de esta misma petición.
+  let perfil = leerPerfilVerificado((await headers()).get(CABECERA_PERFIL));
+  if (!perfil) {
+    const { data, error } = await db.auth.getClaims();
+    if (error || !data?.claims?.sub) redirect("/");
+    const { data: consultado, error: fallo } = await db.rpc("mi_perfil");
+    if (fallo)
+      throw new Error(
+        "No se pudo verificar el acceso. Aplica la migración del proyecto nuevo.",
+      );
+    perfil = consultado;
+  }
   if (!perfil) redirect("/?error=sin-perfil");
   if (perfil.bloqueado) redirect("/bloqueado");
   if (perfil.version_accesos === 13) {
@@ -72,17 +75,7 @@ export const sesion = cache(async function sesion() {
         entrada?.motivo === "bloqueado" ? "/bloqueado" : "/?error=sin-perfil",
       );
   }
-  return {
-    db,
-    perfil: perfil as {
-      id: string;
-      nombre: string;
-      rol: string;
-      bloqueado?: boolean;
-      version_accesos?: number;
-    },
-    user,
-  };
+  return { db, perfil, user: { id: perfil.id } };
 });
 
 export async function consultar<T>(
