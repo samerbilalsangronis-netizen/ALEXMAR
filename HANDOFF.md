@@ -1,5 +1,15 @@
 # HANDOFF · ALEXMAR
 
+## Cambio de sección más rápido · 2026-12-16
+
+El propietario notó hasta 8 s al pasar de una sección a otra. Cada página repetía la verificación: el proxy hacía `getUser` + `mi_perfil` y luego `sesion()` en el diseño volvía a hacer `getUser` + `mi_perfil` (+ `registrar_ingreso`), todo en serie antes de los datos de la página. Medido con un Supabase simulado: /panel pasó de 8 a 6 consultas (5 si el proyecto usa claves de firma asimétricas, porque `getClaims` verifica sin red).
+
+- `src/proxy.ts`: `getClaims` en vez de `getUser`; borra siempre la cabecera interna `x-alexmar-perfil-verificado` que llegue del navegador y, si `mi_perfil` aprueba, la pone con el perfil comprobado.
+- `src/lib/supabase.ts` `sesion()`: usa esa cabecera; si falta (p. ej. /api/acceso/estado), vuelve a `getClaims` + `mi_perfil`. `registrar_ingreso` sigue igual.
+- `src/app/(privado)/loading.tsx`: «Cargando…» inmediato al tocar el menú (antes la pantalla quedaba quieta).
+
+Sin SQL. Pendiente: confirmar región de Supabase; si no es Washington (iad1, la región actual de las funciones de Vercel), poner la misma región en Vercel.
+
 ## Solo Rendimiento en el menú · 2026-12-14
 
 El propietario pidió «de momento» dejar solo Rendimiento. Se quitó Reportes del menú y el acceso «03 / Reportes» del panel. La página /reportes y su API siguen en el código (para volver a mostrarla basta reponer la línea en `src/components/navegacion.tsx`). Sin SQL.

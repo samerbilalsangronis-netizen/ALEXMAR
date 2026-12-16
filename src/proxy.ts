@@ -1,6 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { CABECERA_PERFIL } from "@/lib/perfil-verificado";
 export async function proxy(request: NextRequest) {
+  // Nadie de afuera puede traer esta cabecera: solo el proxy la pone, ya verificada.
+  request.headers.delete(CABECERA_PERFIL);
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key =
@@ -28,9 +31,11 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const {
-    data: { user },
-  } = await db.auth.getUser();
+  // getClaims comprueba la firma de la sesión aquí mismo, sin otra consulta a
+  // Supabase (la anterior getUser añadía un viaje en cada cambio de sección).
+  // Si la sesión venció, la renueva igual que antes.
+  const { data: datosSesion } = await db.auth.getClaims();
+  const user = datosSesion?.claims?.sub ? { id: datosSesion.claims.sub } : null;
   const ruta = request.nextUrl.pathname;
   const publica =
     ruta === "/" ||
@@ -46,6 +51,7 @@ export async function proxy(request: NextRequest) {
   }
   if (!user && !publica && !ruta.startsWith("/api/"))
     return terminar(NextResponse.redirect(new URL("/", request.url)));
+  let perfilVerificado: unknown = null;
   if (user && !publica && ruta !== "/api/acceso/estado") {
     const { data: perfil, error } = await db.rpc("mi_perfil");
     if (error)
@@ -91,6 +97,17 @@ export async function proxy(request: NextRequest) {
         );
       }
     }
+    perfilVerificado = perfil;
+  }
+  if (user && perfilVerificado) {
+    // El diseño y las páginas usan este perfil en vez de volver a pedirlo.
+    request.headers.set(
+      CABECERA_PERFIL,
+      encodeURIComponent(JSON.stringify(perfilVerificado)),
+    );
+    const anterior = response;
+    response = NextResponse.next({ request });
+    for (const c of anterior.cookies.getAll()) response.cookies.set(c);
   }
   response.headers.set("Cache-Control", "private, no-store");
   return response;
