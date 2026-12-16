@@ -34,6 +34,8 @@ Pedido: botón para eliminar productos desde «Pendientes de precio» (Inventari
 - Preguntas generales («de qué color es la bandera»): con IA, orden «general» con una respuesta corta (máx. 400 caracteres) que se muestra y se dice; aviso «puede equivocarse». Nunca guarda nada ni inventa datos de la tienda. Sin IA no existe.
 - Sin SQL. Pendiente parte 2: app Android con palabra de activación para escuchar con la app cerrada (Redmi Note 8 fijo).
 
+- 2026-12-16: «Modo práctica» en /asistente (casilla, se recuerda en el navegador con alexmar_alex_practica). Alex interpreta y busca datos reales, pero al confirmar no llama a ninguna API de guardado ni a registrarGasto.
+
 ## Enviar una nota por WhatsApp como imagen · 2026-12-12
 
 - Cada tarjeta de Notas tiene «Enviar como imagen». La nota se dibuja en el navegador (`src/components/compartir-nota.tsx`, cálculo de líneas en `src/lib/nota-imagen.ts`) como PNG de 1080 px de ancho con logo, fecha, título, colores, resaltados y stickers. No pasa por el servidor ni guarda nada; no lleva SQL.

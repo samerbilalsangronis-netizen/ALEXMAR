@@ -105,7 +105,15 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
     [nota, setNota] = useState(""),
     [importe, setImporte] = useState(""),
     [metodo, setMetodo] = useState("Efectivo"),
-    [concepto, setConcepto] = useState("");
+    [concepto, setConcepto] = useState(""),
+    [practica, setPractica] = useState(false);
+  useEffect(() => {
+    setPractica(localStorage.getItem("alexmar_alex_practica") === "1");
+  }, []);
+  function cambiarPractica(v: boolean) {
+    setPractica(v);
+    localStorage.setItem("alexmar_alex_practica", v ? "1" : "0");
+  }
   const rec = useRef<Reconocedor | null>(null),
     siempreRef = useRef(false),
     esperaOrden = useRef(0),
@@ -323,6 +331,7 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
     if (!r) throw new Error("No hay nada que guardar.");
     const id = claveGuardado.current;
     const enviar = async (url: string, cuerpo: unknown) => {
+      if (practica) return {};
       const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -419,13 +428,15 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
           throw new Error("Escribe el monto del gasto.");
         if (concepto.trim().length < 2)
           throw new Error("Escribe en qué fue el gasto.");
-        const g = await registrarGasto({
-          id,
-          monto: usd,
-          concepto: concepto.trim().slice(0, 120),
-          metodo,
-        });
-        if (g.error) throw new Error(g.error);
+        if (!practica) {
+          const g = await registrarGasto({
+            id,
+            monto: usd,
+            concepto: concepto.trim().slice(0, 120),
+            metodo,
+          });
+          if (g.error) throw new Error(g.error);
+        }
         return {
           texto: `Listo: gasto de ${monto(usd)} en ${concepto.trim()} (${metodo}).`,
           enlace: "/facturacion",
@@ -441,9 +452,21 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
     setError("");
     setOcupado(true);
     try {
-      const listo = await guardar();
+      const real = await guardar(),
+        listo = practica
+          ? {
+              texto: real.texto.replace(
+                /^Listo: /,
+                "Práctica, no se guardó nada. Se habría hecho: ",
+              ),
+            }
+          : real;
       setHecho(listo);
-      hablar(listo.texto.replace(/^Listo: /, "Listo, "));
+      hablar(
+        practica
+          ? "Práctica. No se guardó nada."
+          : listo.texto.replace(/^Listo: /, "Listo, "),
+      );
       setR(null);
       pendiente.current = null;
     } catch (e) {
@@ -478,7 +501,7 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
         disabled={ocupado || !r?.puede_cargar || !listo}
         onClick={() => void confirmar()}
       >
-        {texto}
+        {practica ? texto + " (práctica)" : texto}
       </button>
       <button type="button" className="boton secundario" onClick={cancelar}>
         Cancelar
@@ -525,6 +548,22 @@ export function AsistenteVoz({ nombre }: { nombre: string }) {
             </span>
           </button>
         </div>
+        <label className="asistente-opcion asistente-practica">
+          <input
+            type="checkbox"
+            checked={practica}
+            onChange={(e) => cambiarPractica(e.target.checked)}
+          />
+          <span>
+            <b>Modo práctica</b>: Alex entiende y te muestra todo, pero al
+            confirmar no guarda nada.
+          </span>
+        </label>
+        {practica && (
+          <p className="aviso">
+            Modo práctica activo: cargas, abonos, ventas y gastos NO se guardan.
+          </p>
+        )}
         {!soportado && (
           <p className="aviso">
             Este navegador no tiene dictado por voz. Usa Chrome en el teléfono o
